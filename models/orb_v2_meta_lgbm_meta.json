@@ -1,0 +1,27 @@
+{
+  "model_name": "orb_v2_meta_lgbm",
+  "strategy_version": "qullamaggie_orb_v3",
+  "created_utc": "2026-12-12T18:15:52.992488+00:00",
+  "features": [
+    "prev_adr_20",
+    "prev_ret_3m",
+    "box_to_adr",
+    "stop_to_adr",
+    "k_star",
+    "rvol_open",
+    "qqq_dist_sma20",
+    "qqq_ret_10d"
+  ],
+  "prob_threshold": 0.42,
+  "train_cutoff_date": "2026-01-01",
+  "train_samples_purged": 785,
+  "oos_2026_summary": {
+    "candidates": 517,
+    "selected": 182,
+    "mean_r": 0.5861,
+    "sharpe_trade": 0.3,
+    "boot95_mdd_r": 16.07,
+    "p_bh_adj": 0.00792,
+    "dsr": 1.0
+  }
+}
