@@ -1,0 +1,23 @@
+# Secrets & local OS files
+.env
+.env.*
+.DS_Store
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Virtual environments & caches
+.venv/
+.uv-cache/
+.pytest_cache/
+.ruff_cache/
+
+# Heavy data & runtime logs (backed up separately via backup_workspace.py)
+data/*.parquet
+data/**/*.parquet
+data/arctic_store/
+data/paper/**/*.log
+data/live/**/*.log
+logs/
+*.bak
+*.chat
