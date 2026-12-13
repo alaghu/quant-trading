@@ -4,7 +4,7 @@ Alpaca Paper Live Runner — Qullamaggie 5m ORB v3 (LightGBM Meta-Label Filter)
 - Inherits ORB v2 pre-market & intraday rules ($5,000 budget, $25 / 1R risk, max 5 slots,
   <= $400 stock price, QQQ bull regime, 5-day tight base <= 2.2x ADR20, <= 10:30 ET entry,
   <= 0.75x ADR20 stop, 50% partial at +3.0R -> breakeven stop, 15:55 ET SMA10 exit).
-- Adds the validated ORB v3 LightGBM meta-labeling gate (models/orb_v3_meta_lgbm.txt):
+- Adds the validated ORB v3 LightGBM meta-labeling gate (models/qullamaggie_orb_v3_meta_lgbm.txt):
   scores all 8 causal features at entry bar k* in [1, 12] and submits orders ONLY when
   pred_prob >= 0.42, while logging every candidate (accepted & rejected) to JSONL.
 - Completely isolated from ORB v2 via data/paper_qullamaggie_orb_v3_state.json.
@@ -304,7 +304,6 @@ async def run_session(dry_run: bool = False) -> None:
         if sym not in broker_positions:
             active_trades.pop(sym, None)
     save_trade_state(active_trades)
-    event_log.log_event({"event_type": "SMA10_EXIT", "source": "intraday_eod", "symbol": sym, "side": "SELL", "price": float(cur_close), "sma10": float(sma10)})
 
     held_symbols = sorted(active_trades.keys())
     raw_candidates = fetch_todays_tv_candidates(limit=60)

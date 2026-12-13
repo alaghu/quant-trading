@@ -1,5 +1,5 @@
 {
-  "model_name": "orb_v3_meta_lgbm",
+  "model_name": "qullamaggie_orb_v3_meta_lgbm",
   "strategy_version": "qullamaggie_orb_v3",
   "created_utc": "2026-12-11T18:00:45.305322+00:00",
   "features": [
