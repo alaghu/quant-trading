@@ -232,6 +232,68 @@ def cancel_symbol_open_orders(trading_client: TradingClient, sym: str) -> None:
         trading_client.cancel_order_by_id(o.id)
 
 
+async def poll_5m_bars_rest(
+    hist_client: StockHistoricalDataClient,
+    symbols: list[str],
+    on_bar_cb,
+    feed: DataFeed = DataFeed.IEX,
+    tag: str = "ORB",
+) -> None:
+    """Polls completed 5m REST bars every 5 minutes (4s after bar close), avoiding the 1-WebSocket limit."""
+    seen: set[tuple[str, object]] = set()
+    print(f"[{datetime.now(ET):%H:%M:%S}] [{tag}] Polling 5m REST bars for {len(symbols)} symbols (feed={feed.value})...", flush=True)
+
+    while True:
+        now_et = datetime.now(ET)
+        if now_et.time() >= time(16, 2):
+            print(f"[{now_et:%H:%M:%S}] [{tag}] Market closed (16:02 ET). Stopping REST poller cleanly.", flush=True)
+            return
+
+        market_first_close = now_et.replace(hour=9, minute=35, second=4, microsecond=0)
+        if now_et < market_first_close:
+            target = market_first_close
+        else:
+            floored_min = (now_et.minute // 5) * 5
+            target = now_et.replace(minute=floored_min, second=4, microsecond=0)
+            if target <= now_et:
+                target += timedelta(minutes=5)
+
+        sleep_sec = max(0.5, (target - now_et).total_seconds())
+        await asyncio.sleep(sleep_sec)
+
+        poll_et = datetime.now(ET)
+        if poll_et.time() >= time(16, 2):
+            print(f"[{poll_et:%H:%M:%S}] [{tag}] Market closed (16:02 ET). Stopping REST poller cleanly.", flush=True)
+            return
+
+        try:
+            req = StockBarsRequest(
+                symbol_or_symbols=symbols,
+                timeframe=TimeFrame(5, TimeFrameUnit.Minute),
+                start=poll_et - timedelta(minutes=25),
+                end=poll_et,
+                feed=feed,
+                adjustment="all",
+            )
+            barset = hist_client.get_stock_bars(req)
+            new_bars = []
+            for sym, bar_list in barset.data.items():
+                for b in bar_list:
+                    bar_ts_et = b.timestamp.astimezone(ET)
+                    if bar_ts_et + timedelta(minutes=5) > poll_et:
+                        continue
+                    key = (sym, b.timestamp)
+                    if key not in seen:
+                        seen.add(key)
+                        new_bars.append(b)
+
+            new_bars.sort(key=lambda b: (b.timestamp, b.symbol))
+            for b in new_bars:
+                await on_bar_cb(b)
+        except Exception as exc:
+            print(f"[{poll_et:%H:%M:%S}] [{tag} WARN] REST 5m poll error: {exc}", flush=True)
+
+
 async def market_close_watchdog(
     stream: StockDataStream,
     trading_client: TradingClient,
@@ -280,7 +342,7 @@ async def market_close_watchdog(
         # At 16:02 ET: close websocket cleanly for launchd exit 0
         if now_et.time() >= time(16, 2):
             print(f"[{now_et:%H:%M:%S} ET] Market closed. Shutting down ORB v3 stream cleanly.", flush=True)
-            await stream.stop_ws()
+            if stream is not None: await stream.stop_ws()
             break
 
 
@@ -360,7 +422,7 @@ async def run_session(dry_run: bool = False) -> None:
         print("-" * 76, flush=True)
         return
 
-    stream = StockDataStream(api_key, secret_key, feed=DataFeed.IEX)
+    stream = None
     intraday_state: dict[str, dict] = {}
     entered_today: set[str] = set()
 
@@ -566,12 +628,11 @@ async def run_session(dry_run: bool = False) -> None:
         except Exception as exc:
             print(f"[ERROR] Order submission failed for {sym}: {exc}", flush=True)
 
-    stream.subscribe_bars(on_bar, *stream_symbols)
     print(f"Streaming live 5m bars for {len(stream_symbols)} v3 symbols...", flush=True)
     print("-" * 76, flush=True)
 
     await asyncio.gather(
-        stream._run_forever(),
+        poll_5m_bars_rest(hist_client, stream_symbols, on_bar, feed=DataFeed.IEX, tag="ORB-v3"),
         market_close_watchdog(stream, trading_client, hist_client, active_trades, prior_9_closes),
     )
 
