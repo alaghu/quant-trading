@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tarfile
 from datetime import datetime
+import sqlite3
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -34,8 +35,7 @@ def git_checkpoint(ts_label: str) -> None:
         if (PROJECT_ROOT / target).exists():
             run_cmd(["git", "add", target])
 
-    status = run_cmd(["git", "status", "--porcelain"]).stdout.strip()
-    if not status:
+    if run_cmd(["git", "diff", "--cached", "--quiet"]).returncode == 0:
         print("[GIT] Working tree clean; no new checkpoint commit needed.")
         return
 
@@ -75,6 +75,10 @@ def create_tar_snapshot(ts_file: str) -> Path:
         "data/live",
         "data/chart_drawings",
         "data/gemini_notebook_xref_index.md",
+        "data/backups/pattern_scan_runs_snapshot.db",
+        "data/pattern_scan_runs.jsonl",
+        "data/research_trial_ledger.jsonl",
+        "data/stage2_queue",
     ]
 
     def _filter(tarinfo: tarfile.TarInfo) -> tarfile.TarInfo | None:
@@ -82,6 +86,18 @@ def create_tar_snapshot(ts_file: str) -> Path:
         if any(p in {".venv", "__pycache__", ".ipynb_checkpoints", ".pytest_cache", ".ruff_cache"} for p in parts):
             return None
         return tarinfo
+
+    src_db = PROJECT_ROOT / "data" / "pattern_scan_runs.db"
+    snap_db = PROJECT_ROOT / "data" / "backups" / "pattern_scan_runs_snapshot.db"
+    if src_db.exists():
+        snap_db.parent.mkdir(parents=True, exist_ok=True)
+        _src = sqlite3.connect(src_db)
+        _dst = sqlite3.connect(snap_db)
+        try:
+            _src.backup(_dst)
+        finally:
+            _dst.close()
+            _src.close()
 
     with tarfile.open(archive_path, "w:gz") as tar:
         for rel in include_rel:
