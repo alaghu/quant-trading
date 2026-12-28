@@ -478,6 +478,103 @@ def run_attribution_02(
     return summary
 
 
+from datetime import date
+import numpy as np
+import polars as pl
+from scipy import stats
+from src.stats_validation import benjamini_hochberg
+
+LOCKBOX_DATE = date(2026, 1, 1)
+STAIRCASE_FACTORS = ["TLT", "GLD", "UUP", "BREADTH_10D"]
+
+def _unpack_bh_result(bh_res, raw_pvals):
+    if isinstance(bh_res, dict):
+        p_adj = bh_res.get("p_adj", bh_res.get("adjusted_p_values", raw_pvals))
+        rej = bh_res.get("reject", [float(p) < 0.05 for p in p_adj])
+    elif isinstance(bh_res, tuple):
+        a, b = bh_res[0], bh_res[1]
+        rej, p_adj = (a, b) if np.asarray(a).dtype == bool else (b, a)
+    else:
+        p_adj = bh_res
+        rej = [float(p) < 0.05 for p in p_adj]
+    return np.asarray(p_adj, dtype=float), np.asarray(rej, dtype=bool)
+
+def run_quantile_staircase(
+    panel_df: pl.DataFrame,
+    target_col: str = "target_ret",
+    factors: list[str] = STAIRCASE_FACTORS,
+    n_bins: int = 5,
+    n_boot: int = 2000,
+    block_len: int = 10,
+    seed: int = 42,
+    alpha: float = 0.05,
+) -> tuple[pl.DataFrame, dict]:
+    """Run m=len(factors) 5-bucket quantile staircase, BH-FDR, and 10d circular block bootstrap."""
+    sub = panel_df.filter(pl.col("date") < LOCKBOX_DATE).sort("date")
+    y = sub[target_col].to_numpy().astype(float)
+    q_labels = [f"Q{i+1}" for i in range(n_bins)]
+
+    rows = []
+    for f in factors:
+        x = sub[f].to_numpy().astype(float)
+        rho, p_raw = stats.spearmanr(x, y)
+        ranks = np.minimum(
+            np.floor(stats.rankdata(x, method="average") * n_bins / (len(x) + 1)).astype(int),
+            n_bins - 1,
+        )
+        q_means = np.array([float(y[ranks == k].mean()) for k in range(n_bins)])
+        is_mono = bool(np.all(np.diff(q_means) >= 0) or np.all(np.diff(q_means) <= 0))
+        rows.append({
+            "factor": f,
+            "T": int(len(y)),
+            "spearman_rho": float(rho),
+            "p_raw_2sided": float(p_raw),
+            "q1_mean": float(q_means[0]),
+            "q5_mean": float(q_means[-1]),
+            "q5_minus_q1": float(q_means[-1] - q_means[0]),
+            "strict_monotonic": is_mono,
+            "q_labels": ",".join(q_labels),
+        })
+
+    out = pl.DataFrame(rows).sort("p_raw_2sided")
+    raw_p = out["p_raw_2sided"].to_list()
+    p_adj, rej = _unpack_bh_result(benjamini_hochberg(raw_p, alpha=alpha), raw_p)
+    out = out.with_columns([
+        pl.Series("p_bh_adj", p_adj),
+        pl.Series("bh_pass", rej),
+    ])
+
+    boot_summary = {}
+    if "BREADTH_10D" in factors:
+        b = sub["BREADTH_10D"].to_numpy().astype(float)
+        med_cut = float(np.median(b))
+        is_cool = b <= med_cut
+        T_cal = len(y)
+        rng = np.random.default_rng(seed)
+        n_blocks = int(np.ceil(T_cal / block_len))
+        starts = rng.integers(0, T_cal, size=(n_boot, n_blocks))
+        idx = ((starts[:, :, None] + np.arange(block_len)[None, None, :]) % T_cal).reshape(n_boot, -1)[:, :T_cal]
+
+        y_c = np.where(is_cool, y, 0.0)
+        n_c = is_cool.astype(float)
+        y_h = np.where(~is_cool, y, 0.0)
+        n_h = (~is_cool).astype(float)
+
+        boot_diff = (
+            np.sum(y_c[idx], axis=1) / np.maximum(np.sum(n_c[idx], axis=1), 1.0)
+            - np.sum(y_h[idx], axis=1) / np.maximum(np.sum(n_h[idx], axis=1), 1.0)
+        )
+        ci_lo, ci_hi = np.percentile(boot_diff, [2.5, 97.5])
+        boot_summary = {
+            "med_cut": med_cut,
+            "obs_diff": float(y[is_cool].mean() - y[~is_cool].mean()),
+            "ci95_lo": float(ci_lo),
+            "ci95_hi": float(ci_hi),
+            "p_boot_gt0": float(np.mean(boot_diff > 0)),
+        }
+    return out, boot_summary
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Unified lean manual pattern scan (01_01 + 02_01, IS only).")
     parser.add_argument("--target", default="QQQ", help="Target ETF symbol in macro_universe_1d.parquet")
