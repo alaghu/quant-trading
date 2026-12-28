@@ -5,9 +5,9 @@ Strictly In-Sample (2024-01-02 -> 2025-12-31; 2026+ sealed).
 No scheduler, no LLM calls, no TrialLedger automation.
 
 Usage:
-    /opt/homebrew/bin/uv run --project /Users/alaghu/nautilus-alpaca python scripts/pattern_scan.py
-    /opt/homebrew/bin/uv run --project /Users/alaghu/nautilus-alpaca python scripts/pattern_scan.py --target QQQ --mode next_day_ret
-    /opt/homebrew/bin/uv run --project /Users/alaghu/nautilus-alpaca python scripts/pattern_scan.py --target GLD --mode same_day_hedge
+    /opt/homebrew/bin/uv run --project /Users/alaghu/quant-trading python scripts/pattern_scan.py
+    /opt/homebrew/bin/uv run --project /Users/alaghu/quant-trading python scripts/pattern_scan.py --target QQQ --mode next_day_ret
+    /opt/homebrew/bin/uv run --project /Users/alaghu/quant-trading python scripts/pattern_scan.py --target GLD --mode same_day_hedge
 """
 
 from __future__ import annotations
@@ -34,9 +34,13 @@ from sklearn.model_selection import TimeSeriesSplit, cross_val_score
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
-PROJECT_ROOT = Path.home() / "nautilus-alpaca"
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
+import sys
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 from src.stats_validation import benjamini_hochberg
 from src.pattern_scan_db import log_pattern_run
 DATA_DIR = PROJECT_ROOT / "data"
