@@ -585,11 +585,13 @@ def main() -> None:
     parser.add_argument(
         "--mode",
         default="next_day_abs_ret",
-        choices=["next_day_abs_ret", "next_day_ret", "same_day_hedge"],
+        choices=["next_day_abs_ret", "next_day_ret", "same_day_hedge", "staircase"],
     )
     parser.add_argument("--k-neighbors", type=int, default=15, help="k for mutual_info_regression & matching null bar")
     parser.add_argument("--n-perm", type=int, default=100, help="Block-permutation draws for MI noise ceiling")
     parser.add_argument("--block-len", type=int, default=10, help="Block length (days) for circular block permutation")
+    parser.add_argument("--target-ret-mode", default="signed_ret", choices=["signed_ret", "abs_ret_log1p", "realized_vol_chg"])
+    parser.add_argument("--next-03", default="scope=same_universe | assets=macro_universe_1d | time_axis=1d [2024-2025 IS] | params=qcut=5, m=4, block_boot=2000")
     parser.add_argument("--no-log1p", action="store_true", help="Disable log1p(y) compression on next_day_abs_ret")
     parser.add_argument("--next-01", default=None, help="Override 01_01 next experiment spec")
     parser.add_argument("--next-02", default=None, help="Override 02_01 next experiment spec")
@@ -615,6 +617,23 @@ def main() -> None:
         block_len=args.block_len,
         use_log1p=not args.no_log1p,
     )
+    if args.mode == "staircase":
+        panel_sc = _build_staircase_panel(macro_is, args.target.upper(), args.target_ret_mode)
+        factors_avail = [f for f in STAIRCASE_FACTORS if f in panel_sc.columns]
+        sc_df, boot_info = run_quantile_staircase(panel_sc, target_col="target_ret", factors=factors_avail)
+        bh_cnt = int(sc_df["bh_pass"].sum()) if sc_df.height else 0
+        decision = "Proceed to next step" if bh_cnt > 0 else "Rejected"
+        sc_dir = DATA_DIR / "pattern_staircase_runs"
+        sc_dir.mkdir(parents=True, exist_ok=True)
+        out_path = sc_dir / f"staircase_{args.target.lower()}_{args.target_ret_mode}_2024_2025_IS.csv"
+        sc_df.write_csv(out_path)
+        print(f"Gate: gate_tier=STRATEGY_GATE | m={sc_df.height} | BH-FDR=benjamini_hochberg(alpha=0.05) | bh_pass={bh_cnt}/{sc_df.height}")
+        print(f"DECISION: >>> {decision.upper()} <<<")
+        print(f"Next: {args.next_03}")
+        if boot_info:
+            print(f"Bootstrap 10d: diff={boot_info['obs_diff']:+.5f} | 95% CI=[{boot_info['ci95_lo']:+.5f}, {boot_info['ci95_hi']:+.5f}] | P(>0)={boot_info['p_boot_gt0']:.3%}")
+        print(f"Saved staircase summary -> {out_path}")
+        return
     out_path = DATA_DIR / f"pattern_scan_{args.target.lower()}_{args.mode}.csv"
     summary.write_csv(out_path)
     print(f"\nSaved compact summary -> {out_path}")
