@@ -579,6 +579,48 @@ def run_quantile_staircase(
     return out, boot_summary
 
 
+def _build_staircase_panel(macro_is: pl.DataFrame, target_symbol: str, target_ret_mode: str) -> pl.DataFrame:
+    """Build IS (< 2026-01-01) panel for Method 03 quantile staircase."""
+    rets = (
+        macro_is.sort(["symbol", "date"])
+        .with_columns(pl.col("close").log().diff().over("symbol").alias("log_ret"))
+        .filter(pl.col("date") < LOCKBOX_DATE)
+    )
+    macro_wide = rets.pivot(on="symbol", index="date", values="log_ret").sort("date")
+    tgt_ret = (
+        rets.filter((pl.col("symbol") == target_symbol) & (pl.col("date") >= IS_START))
+        .sort("date")
+        .with_columns(pl.col("log_ret").shift(-1).alias("next_log_ret"))
+    )
+    if target_ret_mode == "abs_ret_log1p":
+        tgt_expr = pl.col("next_log_ret").abs().log1p().alias("target_ret")
+    elif target_ret_mode == "realized_vol_chg":
+        tgt_expr = (
+            pl.col("log_ret").rolling_std(5).shift(-1) - pl.col("log_ret").rolling_std(5)
+        ).alias("target_ret")
+    else:
+        tgt_expr = pl.col("next_log_ret").alias("target_ret")
+
+    panel = (
+        tgt_ret.with_columns(tgt_expr)
+        .select(["date", "target_ret"])
+        .join(
+            macro_wide.select([c for c in ["date", "TLT", "GLD", "UUP"] if c in macro_wide.columns]),
+            on="date",
+            how="left",
+        )
+    )
+    if "compute_breadth_is" in globals() or "def compute_breadth_is(" in src:
+        breadth = compute_breadth_is()
+        if breadth is not None:
+            panel = panel.join(
+                breadth.with_columns(pl.col("BREADTH_10D").shift(1)),
+                on="date",
+                how="left",
+            )
+    return panel.filter(pl.col("date") < LOCKBOX_DATE).drop_nulls().sort("date")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Unified lean manual pattern scan (01_01 + 02_01, IS only).")
     parser.add_argument("--target", default="QQQ", help="Target ETF symbol in macro_universe_1d.parquet")
