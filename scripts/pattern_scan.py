@@ -602,21 +602,7 @@ def main() -> None:
     NEXT_CFG["override_02"] = args.next_02
 
     macro_is = load_macro_is()
-    print(f"Input: {MACRO_PATH.name} | IS cutoff < {LOCKBOX_DATE} (2026+ SEALED)")
-    RUN_META.clear()
-    t0_run = time.perf_counter()
-    _, out_01_text = _tee_call(run_structure_01, macro_is)
-    if "01_01" in RUN_META:
-        RUN_META["01_01"].update(_parse_01_details(out_01_text))
-    summary = run_attribution_02(
-        macro_is=macro_is,
-        target_symbol=args.target.upper(),
-        target_mode=args.mode,
-        k_neighbors=args.k_neighbors,
-        n_perm=args.n_perm,
-        block_len=args.block_len,
-        use_log1p=not args.no_log1p,
-    )
+
     if args.mode == "staircase":
         panel_sc = _build_staircase_panel(macro_is, args.target.upper(), args.target_ret_mode)
         factors_avail = [f for f in STAIRCASE_FACTORS if f in panel_sc.columns]
@@ -634,6 +620,22 @@ def main() -> None:
             print(f"Bootstrap 10d: diff={boot_info['obs_diff']:+.5f} | 95% CI=[{boot_info['ci95_lo']:+.5f}, {boot_info['ci95_hi']:+.5f}] | P(>0)={boot_info['p_boot_gt0']:.3%}")
         print(f"Saved staircase summary -> {out_path}")
         return
+    print(f"Input: {MACRO_PATH.name} | IS cutoff < {LOCKBOX_DATE} (2026+ SEALED)")
+    RUN_META.clear()
+    t0_run = time.perf_counter()
+    _, out_01_text = _tee_call(run_structure_01, macro_is)
+    if "01_01" in RUN_META:
+        RUN_META["01_01"].update(_parse_01_details(out_01_text))
+    summary = run_attribution_02(
+        macro_is=macro_is,
+        target_symbol=args.target.upper(),
+        target_mode=args.mode,
+        k_neighbors=args.k_neighbors,
+        n_perm=args.n_perm,
+        block_len=args.block_len,
+        use_log1p=not args.no_log1p,
+    )
+
     out_path = DATA_DIR / f"pattern_scan_{args.target.lower()}_{args.mode}.csv"
     summary.write_csv(out_path)
     print(f"\nSaved compact summary -> {out_path}")
