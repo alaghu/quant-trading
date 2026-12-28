@@ -28,3 +28,24 @@ data/*.db-shm
 data/backups/
 logs/*.log
 *.bak*
+
+# Live paper/runner state & logs
+data/paper/
+data/paper_*.log
+data/paper_*_state.json
+
+# Bulk market data & caches
+data/*.parquet
+data/**/*.parquet
+data/arctic_store/
+data/backups/
+
+# Pattern-discovery outputs (except tracked ledgers)
+data/pattern_scan_*.csv
+data/pattern_staircase_runs/
+data/qqq_regime_stats.json
+data/tv_qullamaggie_watchlist.txt
+
+# Keep research trial ledger & pattern scan runs tracked
+!data/research_trial_ledger.jsonl
+!data/pattern_scan_runs.jsonl
