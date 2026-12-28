@@ -12,8 +12,8 @@ import polars as pl
 
 PT = ZoneInfo("America/Los_Angeles")
 ET = ZoneInfo("America/New_York")
-DEFAULT_DB_PATH = Path.home() / "nautilus-alpaca" / "data" / "pattern_scan_runs.db"
-DEFAULT_JSONL_PATH = Path.home() / "nautilus-alpaca" / "data" / "pattern_scan_runs.jsonl"
+DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "pattern_scan_runs.db"
+DEFAULT_JSONL_PATH = Path(__file__).resolve().parent.parent / "data" / "pattern_scan_runs.jsonl"
 
 
 def get_conn(db_path: Path = DEFAULT_DB_PATH) -> sqlite3.Connection:
