@@ -29,6 +29,7 @@ from alpaca.data.live import StockDataStream
 from alpaca.data.requests import StockBarsRequest
 from alpaca.data.timeframe import TimeFrame, TimeFrameUnit
 from alpaca.trading.client import TradingClient
+from alpaca.trading.requests import GetCalendarRequest
 from alpaca.trading.enums import OrderSide, QueryOrderStatus, TimeInForce
 from alpaca.trading.requests import (
     GetOrdersRequest,
@@ -60,6 +61,19 @@ MAX_BUDGET_USD = CFG.max_budget_usd
 RISK_PER_TRADE_USD = CFG.risk_usd_per_r
 MAX_CONCURRENT_POSITIONS = CFG.max_concurrent_positions
 MAX_STOCK_PRICE = CFG.max_stock_price
+
+
+def wait_for_alpaca_dns(host: str = "paper-api.alpaca.markets", retries: int = 6, delay_s: int = 10) -> None:
+    import socket, time
+    for attempt in range(1, retries + 1):
+        try:
+            socket.gethostbyname(host)
+            return
+        except socket.gaierror:
+            if attempt == retries:
+                raise
+            print(f"[DNS] {host} not ready (attempt {attempt}/{retries}), retrying in {delay_s}s...", flush=True)
+            time.sleep(delay_s)
 
 
 def load_trade_state() -> dict:
@@ -360,7 +374,19 @@ async def run_session(dry_run: bool = False) -> None:
 
     # Sync persisted v3 state against live Alpaca Paper positions
     active_trades = load_trade_state()
+    # NYSE holiday guard: exit cleanly before logging or polling on closed days
+    from datetime import datetime as _dt
+    from zoneinfo import ZoneInfo as _ZI
+    _today_et = _dt.now(_ZI("America/New_York")).date()
+    _cal = trading_client.get_calendar(
+        filters=GetCalendarRequest(start=_today_et, end=_today_et)
+    )
+    if not any(str(getattr(c, "date", ""))[:10] == _today_et.isoformat() for c in _cal):
+        print(f"[{_dt.now(_ZI('America/New_York')):%Y-%m-%d %H:%M ET}] Market closed (NYSE holiday/weekend). Exiting cleanly.", flush=True)
+        return
+
     event_log.log_session({"account_id": "PA3BUN06W", "open_trades_count": len(active_trades), "open_symbols": list(active_trades.keys())})
+    wait_for_alpaca_dns()
     broker_positions = {p.symbol: p for p in trading_client.get_all_positions()}
     for sym in list(active_trades.keys()):
         if sym not in broker_positions:
@@ -388,6 +414,7 @@ async def run_session(dry_run: bool = False) -> None:
     )
     print(f"Held v3 Positions ({len(held_symbols)}): {held_symbols}", flush=True)
     print(f"New Entry Watchlist ({len(watchlist)}): {list(watchlist.keys())}", flush=True)
+    event_log.log_session({"account_id": "PA3BUN06W", "open_trades_count": len(held_symbols), "open_symbols": list(held_symbols), "qqq_bull": bool(qqq_bull), "watchlist": list(watchlist.keys()), "watchlist_count": len(watchlist)})
 
     if dry_run:
         # Smoke-test the frozen LightGBM booster on synthetic boundary feature vectors

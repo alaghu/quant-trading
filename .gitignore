@@ -21,3 +21,10 @@ data/live/**/*.log
 logs/
 *.bak
 *.chat
+*.bak_*
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/backups/
+logs/*.log
+*.bak*

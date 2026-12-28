@@ -13,6 +13,7 @@ from alpaca.data.live import StockDataStream
 from alpaca.data.requests import StockBarsRequest
 from alpaca.data.timeframe import TimeFrame, TimeFrameUnit
 from alpaca.trading.client import TradingClient
+from alpaca.trading.requests import GetCalendarRequest
 from alpaca.trading.enums import OrderSide, QueryOrderStatus, TimeInForce
 from alpaca.trading.requests import GetOrdersRequest, MarketOrderRequest, StopOrderRequest
 from dotenv import load_dotenv
@@ -31,6 +32,19 @@ MAX_BUDGET_USD = 5000.0
 RISK_PER_TRADE_USD = 25.0       # 0.50% of $5,000 budget
 MAX_CONCURRENT_POSITIONS = 5    # $1,000 max notional per slot
 MAX_STOCK_PRICE = 400.0
+
+
+def wait_for_alpaca_dns(host: str = "paper-api.alpaca.markets", retries: int = 6, delay_s: int = 10) -> None:
+    import socket, time
+    for attempt in range(1, retries + 1):
+        try:
+            socket.gethostbyname(host)
+            return
+        except socket.gaierror:
+            if attempt == retries:
+                raise
+            print(f"[DNS] {host} not ready (attempt {attempt}/{retries}), retrying in {delay_s}s...", flush=True)
+            time.sleep(delay_s)
 
 
 def load_trade_state() -> dict:
@@ -231,8 +245,20 @@ def main():
     hist_client = StockHistoricalDataClient(api_key, secret_key)
 
     # Sync local JSON state against actual open Alpaca paper positions
+    wait_for_alpaca_dns()
     broker_positions = {p.symbol: p for p in trading_client.get_all_positions()}
     active_trades = load_trade_state()
+    # NYSE holiday guard: exit cleanly before logging or polling on closed days
+    from datetime import datetime as _dt
+    from zoneinfo import ZoneInfo as _ZI
+    _today_et = _dt.now(_ZI("America/New_York")).date()
+    _cal = trading_client.get_calendar(
+        filters=GetCalendarRequest(start=_today_et, end=_today_et)
+    )
+    if not any(str(getattr(c, "date", ""))[:10] == _today_et.isoformat() for c in _cal):
+        print(f"[{_dt.now(_ZI('America/New_York')):%Y-%m-%d %H:%M ET}] Market closed (NYSE holiday/weekend). Exiting cleanly.", flush=True)
+        return
+
     event_log.log_session({"account_id": "PA33RRIFR90R", "open_trades_count": len(active_trades), "open_symbols": list(active_trades.keys())})
     active_trades = {sym: meta for sym, meta in active_trades.items() if sym in broker_positions}
     save_trade_state(active_trades)
@@ -245,6 +271,7 @@ def main():
     print(f"[{datetime.now(ET):%Y-%m-%d %H:%M ET}] Budget: ${MAX_BUDGET_USD:,.0f} | QQQ Bull Regime: {qqq_bull}", flush=True)
     print(f"Held Positions ({len(held_symbols)}): {held_symbols}", flush=True)
     print(f"New Entry Watchlist ({len(watchlist)}): {list(watchlist.keys())}", flush=True)
+    event_log.log_session({"account_id": "PA33RRIFR90R", "open_trades_count": len(held_symbols), "open_symbols": list(held_symbols), "qqq_bull": bool(qqq_bull), "watchlist": list(watchlist.keys()), "watchlist_count": len(watchlist)})
 
     stream_symbols = sorted(set(held_symbols) | set(watchlist.keys()))
     if not stream_symbols:
