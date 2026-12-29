@@ -1,3 +1,4 @@
+import { GateDecisionCards } from "@/components/GateDecisionCards";
 import { GateAuditPanel } from "@/components/GateAuditPanel";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -19,6 +20,7 @@ export default async function RunDetailPage({
   return (
       <>
       <GateAuditPanel enrichment={detail.enrichment} lockboxDate={detail.lockbox_date} />
+      <GateDecisionCards enrichment={detail.enrichment} targetSymbol={detail.target_symbol} />
     <main className="mx-auto max-w-7xl space-y-6 p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>

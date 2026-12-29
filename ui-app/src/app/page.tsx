@@ -1,3 +1,4 @@
+import { GateDecisionCards } from "@/components/GateDecisionCards";
 import { GateBadge } from "@/components/GateAuditPanel";
 import Link from "next/link";
 import { DecisionHeader } from "@/components/DecisionHeader";
