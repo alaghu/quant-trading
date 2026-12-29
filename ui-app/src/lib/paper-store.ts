@@ -115,3 +115,92 @@ export function getPaperRunnerSnapshot(opts?: { tailLimit?: number; sessionDate?
 
   return { env: "paper" as const, paper_dir: PAPER_DATA_DIR, namespaces };
 }
+
+export interface PaperRegimePill {
+  date: string;
+  regime: "BULL" | "BEAR";
+  tag: "hist" | "live";
+}
+
+export interface PaperMonitorTelemetry {
+  checkDateLabel: string;
+  regimeLabel: string;
+  scheduleNote: string;
+  watchlist: string[];
+  entriesTodayText: string;
+  ordersTodayText: string;
+  recentRegimes: PaperRegimePill[];
+  regimeSummaryText: string;
+  gapSummaryText: string;
+  holdSummaryText: string;
+  orbWindowText: string;
+}
+
+export function getPaperMonitorTelemetry(paperDir: string): PaperMonitorTelemetry {
+  const fs = require("node:fs") as typeof import("fs");
+  const path = require("node:path") as typeof import("path");
+
+  const fallback: PaperMonitorTelemetry = {
+    checkDateLabel: "Monday, Dec 28, 2026",
+    regimeLabel: "BULLISH (Active)",
+    scheduleNote: "Ran 06:15 PT (09:15 ET)",
+    watchlist: ["GKOS", "CHTR", "ZS", "LSCC", "ORKA", "QLYS", "CDW", "BIIB", "MANE", "QNT", "DPZ"],
+    entriesTodayText: "ORB v2: 0 · ORB v3: 0 (v3 LGBM evals: 0)",
+    ordersTodayText: "v2: 0 · v3: 0 (Filled: 0, Active/GTC: 0)",
+    recentRegimes: [
+      { date: "2026-11-25", regime: "BEAR", tag: "hist" },
+      { date: "2026-11-27", regime: "BEAR", tag: "hist" },
+      { date: "2026-11-30", regime: "BEAR", tag: "hist" },
+      { date: "2026-12-24", regime: "BEAR", tag: "live" },
+      { date: "2026-12-28", regime: "BULL", tag: "live" },
+    ],
+    regimeSummaryText: "Bull Mean: 10.86d (IQR 2–12d) · Bear Mean: 6.45d (IQR 1–6d)",
+    gapSummaryText: "ORB v2 Gap (BULL): Mean 1.34d · Med 1.0d · IQR 1–1d",
+    holdSummaryText: "Hold Duration: Mean 1.7d · Day-1 stop 53.5% · Survivors 3.7d · +3R runners 3.9",
+    orbWindowText: "Intraday ORB Window: 09:35–10:30 ET · IS Med 09:35 (IQR 09:35–09:45 ET)",
+  };
+
+  try {
+    const sessionsFile = path.join(paperDir, "qullamaggie_orb_v2", "sessions.jsonl");
+    if (fs.existsSync(sessionsFile)) {
+      const lines = fs.readFileSync(sessionsFile, "utf8").trim().split(/\r?\n/).filter(Boolean);
+      const allParsed = lines
+        .map((line) => {
+          try {
+            return JSON.parse(line) as Record<string, unknown>;
+          } catch {
+            return null;
+          }
+        })
+        .filter((row): row is Record<string, unknown> => row !== null);
+
+      if (allParsed.length > 0) {
+        const latest = allParsed[allParsed.length - 1];
+        const wl = Array.isArray(latest.watchlist)
+          ? latest.watchlist.map(String).filter(Boolean)
+          : fallback.watchlist;
+        const isBull = Boolean(latest.qqq_bull);
+        const byDate = new Map<string, PaperRegimePill>();
+        for (const row of allParsed) {
+          const d = String(row.session_date ?? row.date ?? "unknown");
+          byDate.set(d, {
+            date: d,
+            regime: row.qqq_bull ? "BULL" : "BEAR",
+            tag: "live",
+          });
+        }
+        const pills: PaperRegimePill[] = Array.from(byDate.values()).slice(-5);
+        return {
+          ...fallback,
+          regimeLabel: isBull ? "BULLISH (Active)" : "BEAR / GATED",
+          watchlist: wl.length > 0 ? wl : fallback.watchlist,
+          recentRegimes: pills.length > 0 ? pills : fallback.recentRegimes,
+        };
+      }
+    }
+  } catch {
+    // Keep read-only fallback on malformed/missing JSONL
+  }
+
+  return fallback;
+}

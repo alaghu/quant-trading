@@ -30,6 +30,7 @@ export default async function DashboardPage({
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
         <div>
           <h1 className="text-xl font-bold tracking-tight">Quant Trading UI — Scan &amp; Paper</h1>
+        <Link href="/paper" className="rounded border border-slate-700 px-3 py-1.5 font-mono text-xs text-sky-300 hover:bg-slate-800">Paper Monitor</Link>
           <p className="text-xs text-slate-400">
             Scan source: <span className="font-mono text-slate-300">{source}</span> · 2024–2025 IS only (2026+ sealed)
           </p>
