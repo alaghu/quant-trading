@@ -80,6 +80,13 @@ export default async function DashboardPage({
         />
       )}
 
+      {runs[0]?.enrichment && (
+        <GateDecisionCards
+          enrichment={runs[0].enrichment}
+          targetSymbol={runs[0].target_symbol}
+        />
+      )}
+
       <section className="rounded-lg border border-slate-800 bg-slate-900/60 p-4">
         <h2 className="mb-3 text-base font-semibold">Run &amp; Decision Feed</h2>
         <div className="overflow-x-auto">
