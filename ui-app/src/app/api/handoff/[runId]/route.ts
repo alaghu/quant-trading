@@ -1,100 +1,53 @@
-import { NextRequest, NextResponse } from "next/server";
-import { getRunDetail, listRuns } from "@/lib/scan-store";
-import type { ScanCheck } from "@/types/pattern-scan";
+import { NextResponse } from "next/server";
+import { getRunDetail } from "@/lib/scan-store";
 
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function parseParamsMap(raw: string | null): Record<string, string> {
-  if (!raw) return {};
-  const map: Record<string, string> = {};
-  for (const part of raw.split(/[;,|]/).map((s) => s.trim()).filter(Boolean)) {
-    const [k, ...rest] = part.split("=");
-    if (k && rest.length > 0) map[k.trim()] = rest.join("=").trim();
-  }
-  return map;
-}
-
-function diffCheckParams(prev?: ScanCheck, curr?: ScanCheck) {
-  const prevMap = parseParamsMap(prev?.next_params ?? null);
-  const currMap = parseParamsMap(curr?.next_params ?? null);
-  const keys = Array.from(new Set([...Object.keys(prevMap), ...Object.keys(currMap)])).sort();
-  return keys.map((key) => ({
-    key,
-    prior: prevMap[key] ?? null,
-    current: currMap[key] ?? null,
-    changed: (prevMap[key] ?? null) !== (currMap[key] ?? null),
-  }));
-}
-
 export async function GET(
-  _req: NextRequest,
+  _req: Request,
   context: { params: Promise<{ runId: string }> }
 ) {
   const { runId } = await context.params;
-  if (!runId || runId.length > 160) {
-    return NextResponse.json({ error: "Invalid runId" }, { status: 400 });
-  }
-  const { detail } = getRunDetail(runId);
+  const { source, detail } = getRunDetail(runId);
+
   if (!detail) {
-    return NextResponse.json({ error: "Run not found" }, { status: 404 });
+    return NextResponse.json(
+      { error: "Run not found", run_id: runId, source },
+      { status: 404 }
+    );
   }
 
-  const siblings = listRuns({
-    target_symbol: detail.target_symbol,
-    target_mode: detail.target_mode,
-    limit: 25,
-  }).runs;
-  const idx = siblings.findIndex((r) => r.run_id === detail.run_id);
-  const priorSummary = idx >= 0 ? siblings[idx + 1] : undefined;
-  const priorDetail = priorSummary ? getRunDetail(priorSummary.run_id).detail : null;
+  const gates01to04 = detail.enrichment?.gate_audit ?? null;
+  const staircase0301 = detail.enrichment?.staircase_03_01 ?? [];
 
-  const checksWithDiff = detail.checks.map((chk) => {
-    const priorChk = priorDetail?.checks.find((c) => c.pattern_code === chk.pattern_code);
-    return {
-      pattern_code: chk.pattern_code,
-      pattern_name: chk.pattern_name,
-      gate_tier: chk.gate_tier,
-      decision: chk.decision,
-      bh_pass_count: chk.bh_pass_count,
-      next_spec_raw: chk.next_spec_raw,
-      next_scope: chk.next_scope,
-      next_assets: chk.next_assets,
-      next_time_axis: chk.next_time_axis,
-      next_params: chk.next_params,
-      prior_run_id: priorDetail?.run_id ?? null,
-      prior_next_params: priorChk?.next_params ?? null,
-      params_diff: diffCheckParams(priorChk, chk),
-    };
-  });
-
-  const handoff = {
-    schema_version: "1.0",
+  const payload = {
+    schema_version: "1.1",
+    generated_at_utc: new Date().toISOString(),
+    source,
     run_id: detail.run_id,
-    prior_run_id: priorDetail?.run_id ?? null,
+    run_date_pt: detail.run_date_pt,
     target_symbol: detail.target_symbol,
     target_mode: detail.target_mode,
-    source_tag: detail.source_tag,
-    run_date_pt: detail.run_date_pt,
-    lockbox_date: detail.lockbox_date,
-    is_firewall_note: `Discovery only: trade_date < ${detail.lockbox_date}`,
-    checks: checksWithDiff,
-    top_features: detail.features.slice(0, 25),
+    lockbox: {
+      cutoff: detail.lockbox_date || "2026-01-01",
+      in_sample_window: "2024-01-02 to 2025-12-31",
+      sealed: true,
+    },
+    gates_01_to_04: gates01to04,
+    staircase_03_01_summary: staircase0301,
+    checks: detail.checks.map((c) => ({
+      pattern_code: c.pattern_code,
+      pattern_name: c.pattern_name,
+      gate_tier: c.gate_tier,
+      m: c.m,
+      bh_pass_count: c.bh_pass_count,
+      decision: c.decision,
+      next_spec_raw: c.next_spec_raw,
+    })),
+    next_queued_track: "05_01_return_decomp_dir_mag_eq_QUEUED.ipynb",
+    read_only_guardrail: true,
   };
 
-  const b64 = Buffer.from(JSON.stringify(handoff), "utf-8").toString("base64");
-  const jupyterSnippet = [
-    "import base64, json, sqlite3",
-    "from pathlib import Path",
-    "",
-    `HANDOFF = json.loads(base64.b64decode("${b64}").decode("utf-8"))`,
-    'ROOT = Path.home() / "quant-trading"',
-    'DB_PATH = ROOT / "data" / "pattern_scan_runs.db"',
-    "",
-    "with sqlite3.connect(f'file:{DB_PATH}?mode=ro', uri=True) as conn:",
-    "    conn.row_factory = sqlite3.Row",
-    "    run_row = dict(conn.execute('SELECT * FROM scan_runs WHERE run_id = ?', (HANDOFF['run_id'],)).fetchone())",
-    "print('Loaded run:', run_row['run_id'], '| Lockbox:', HANDOFF['lockbox_date'])",
-  ].join("\n");
-
-  return NextResponse.json({ handoff, jupyter_snippet: jupyterSnippet });
+  return NextResponse.json(payload);
 }

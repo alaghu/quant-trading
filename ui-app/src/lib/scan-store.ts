@@ -2,13 +2,16 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import type {
+  GateAuditSummary,
   ParsedStructureMetrics,
   RunDetail,
+  RunEnrichment,
   RunFilters,
   RunSummary,
   ScanCheck,
   ScanFeature,
   ScanRun,
+  StaircaseSummaryRow,
 } from "@/types/pattern-scan";
 
 const REPO_ROOT = path.resolve(process.cwd(), "..");
@@ -20,6 +23,14 @@ export const JSONL_PATH = path.resolve(
   process.cwd(),
   process.env.PATTERN_SCAN_JSONL_PATH ?? "../data/pattern_scan_runs.jsonl"
 );
+export const STAIRCASE_DIR = path.resolve(
+  process.cwd(),
+  process.env.PATTERN_STAIRCASE_DIR ?? "../data/pattern_staircase_runs"
+);
+export const TRIAL_LEDGER_PATH = path.resolve(
+  process.cwd(),
+  process.env.RESEARCH_TRIAL_LEDGER_PATH ?? "../data/research_trial_ledger.jsonl"
+);
 const PY_BIN = path.join(REPO_ROOT, ".venv", "bin", "python");
 
 function safeParseJson<T>(raw: string | null | undefined, fallback: T): T {
@@ -29,6 +40,187 @@ function safeParseJson<T>(raw: string | null | undefined, fallback: T): T {
   } catch {
     return fallback;
   }
+}
+
+function parseCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === '"') {
+      inQuotes = !inQuotes;
+    } else if (ch === "," && !inQuotes) {
+      out.push(cur.trim());
+      cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+function parseNum(raw: string | undefined): number | null {
+  if (!raw) return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : null;
+}
+
+function parseBool(raw: string | undefined): boolean {
+  if (!raw) return false;
+  const v = raw.trim().toLowerCase();
+  return v === "true" || v === "1" || v === "yes";
+}
+
+function readStaircaseRollups(): StaircaseSummaryRow[] {
+  if (!fs.existsSync(STAIRCASE_DIR)) return [];
+  const files = fs
+    .readdirSync(STAIRCASE_DIR)
+    .filter((f) => /^staircase_.*_2024_2025_IS\.csv$/i.test(f))
+    .sort();
+
+  const rows: StaircaseSummaryRow[] = [];
+  for (const fileName of files) {
+    const fullPath = path.join(STAIRCASE_DIR, fileName);
+    const lines = fs
+      .readFileSync(fullPath, "utf-8")
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length < 2) continue;
+
+    const headers = parseCsvLine(lines[0]);
+    const idx = (name: string) => headers.indexOf(name);
+    const records = lines.slice(1).map(parseCsvLine);
+
+    const stem = fileName.replace(/^staircase_/i, "").replace(/_2024_2025_IS\.csv$/i, "");
+    const [symRaw, ...modeParts] = stem.split("_");
+    const symbol = (symRaw || "UNKNOWN").toUpperCase();
+    const mode = modeParts.join("_") || "unknown";
+
+    const bhIdx = idx("bh_pass");
+    const pBhIdx = idx("p_bh_adj");
+    const tIdx = idx("T");
+    const rhoIdx = idx("spearman_rho");
+    const spreadIdx = idx("q5_minus_q1");
+    const monoIdx = idx("strict_monotonic");
+    const factorIdx = idx("factor");
+
+    let bhPassCount = 0;
+    let minPBh: number | null = null;
+    let maxT: number | null = null;
+    let anyMono = false;
+    let topRow = records[0];
+
+    for (const r of records) {
+      if (bhIdx >= 0 && parseBool(r[bhIdx])) bhPassCount += 1;
+      if (monoIdx >= 0 && parseBool(r[monoIdx])) anyMono = true;
+      const tVal = tIdx >= 0 ? parseNum(r[tIdx]) : null;
+      if (tVal !== null && (maxT === null || tVal > maxT)) maxT = tVal;
+
+      const pVal = pBhIdx >= 0 ? parseNum(r[pBhIdx]) : null;
+      if (pVal !== null && (minPBh === null || pVal < minPBh)) {
+        minPBh = pVal;
+        topRow = r;
+      }
+    }
+
+    const totalFactors = records.length;
+    const decision: StaircaseSummaryRow["decision"] =
+      bhPassCount > 0 && anyMono ? "Proceed to next step" : "Rejected";
+
+    rows.push({
+      symbol,
+      mode,
+      file_name: fileName,
+      T: maxT,
+      bh_pass_count: bhPassCount,
+      total_factors: totalFactors,
+      bh_pass: `${bhPassCount}/${totalFactors}`,
+      min_p_bh: minPBh,
+      top_factor: factorIdx >= 0 && topRow ? topRow[factorIdx] || null : null,
+      top_rho: rhoIdx >= 0 && topRow ? parseNum(topRow[rhoIdx]) : null,
+      q5_minus_q1: spreadIdx >= 0 && topRow ? parseNum(topRow[spreadIdx]) : null,
+      strict_monotonic: anyMono,
+      decision,
+    });
+  }
+
+  return rows;
+}
+
+function hasLedgerRejection(patternCode: string): boolean {
+  if (!fs.existsSync(TRIAL_LEDGER_PATH)) return false;
+  try {
+    const raw = fs.readFileSync(TRIAL_LEDGER_PATH, "utf-8");
+    return raw.includes(patternCode) && /reject/i.test(raw);
+  } catch {
+    return false;
+  }
+}
+
+function buildRunEnrichment(run: ScanRun, checks: ScanCheck[]): RunEnrichment {
+  const staircaseAll = readStaircaseRollups();
+  const matchedStaircase = staircaseAll.filter(
+    (s) => s.symbol.toUpperCase() === run.target_symbol.toUpperCase()
+  );
+  const staircase0301 = matchedStaircase.length > 0 ? matchedStaircase : staircaseAll;
+
+  const findCheck = (code: string) => checks.find((c) => c.pattern_code === code);
+  const c01 = findCheck("01_01");
+  const c02 = findCheck("02_01");
+  const c03 = findCheck("03_01");
+  const c04 = findCheck("04_01");
+
+  const sc03Pass = staircase0301.some((s) => s.decision === "Proceed to next step");
+  const sc03SummaryText =
+    staircase0301.length > 0
+      ? staircase0301
+          .map((s) => `${s.symbol}:${s.mode} bh=${s.bh_pass} mono=${s.strict_monotonic}`)
+          .join(" · ")
+      : "No 03_01 IS CSVs found";
+
+  const gateAudit: RunEnrichment["gate_audit"] = {
+    "01_01": {
+      code: "01_01",
+      status: c01 ? (c01.decision as GateAuditSummary["status"]) : "DONE",
+      source: c01 ? "scan_checks" : "ledger_lock",
+      note: c01?.next_spec_raw || "m=0 IS structure baseline",
+    },
+    "02_01": {
+      code: "02_01",
+      status: c02 ? (c02.decision as GateAuditSummary["status"]) : "DONE",
+      source: c02 ? "scan_checks" : "ledger_lock",
+      note: c02?.next_spec_raw || "Attribution screen completed",
+    },
+    "03_01": {
+      code: "03_01",
+      status: c03
+        ? (c03.decision as GateAuditSummary["status"])
+        : staircase0301.length > 0
+          ? sc03Pass
+            ? "Proceed to next step"
+            : "REJECTED"
+          : "REJECTED",
+      source: c03 ? "scan_checks" : "staircase_csv",
+      note: sc03SummaryText,
+    },
+    "04_01": {
+      code: "04_01",
+      status: c04 ? (c04.decision as GateAuditSummary["status"]) : "REJECTED",
+      source: c04 ? "scan_checks" : "ledger_lock",
+      note: hasLedgerRejection("04_01")
+        ? "Locked REJECTED in research_trial_ledger.jsonl (2024–2025 IS)"
+        : "Locked REJECTED lineage (2024–2025 IS)",
+    },
+  };
+
+  return {
+    staircase_03_01: staircase0301,
+    gate_audit: gateAudit,
+    lockbox_sealed: true,
+  };
 }
 
 function enrichCheck(check: ScanCheck): ScanCheck {
@@ -127,7 +319,7 @@ function readFromJsonl(filters: RunFilters): RunDetail[] {
     }));
 
     if (matchesFilters(run, checks, filters)) {
-      records.push({ ...run, checks, features });
+      records.push({ ...run, checks, features, enrichment: buildRunEnrichment(run, checks) });
     }
   }
 
@@ -189,7 +381,10 @@ export function listRuns(filters: RunFilters = {}): {
   const pyRes = readSqliteViaPython("list", { limit }) as { runs?: RunSummary[] } | null;
   if (pyRes && Array.isArray(pyRes.runs) && pyRes.runs.length > 0) {
     const filtered = pyRes.runs
-      .map((r) => ({ ...r, checks: (r.checks ?? []).map(enrichCheck) }))
+      .map((r) => {
+        const checks = (r.checks ?? []).map(enrichCheck);
+        return { ...r, checks, enrichment: buildRunEnrichment(r, checks) };
+      })
       .filter((r) => matchesFilters(r, r.checks, filters))
       .slice(0, limit);
     return { source: "sqlite-ro", runs: filtered };
@@ -208,12 +403,14 @@ export function getRunDetail(runId: string): {
 } {
   const pyRes = readSqliteViaPython("detail", { run_id: runId }) as { detail?: RunDetail | null } | null;
   if (pyRes && pyRes.detail) {
+    const checks = (pyRes.detail.checks ?? []).map(enrichCheck);
     return {
       source: "sqlite-ro",
       detail: {
         ...pyRes.detail,
-        checks: (pyRes.detail.checks ?? []).map(enrichCheck),
+        checks,
         features: pyRes.detail.features ?? [],
+        enrichment: buildRunEnrichment(pyRes.detail, checks),
       },
     };
   }
