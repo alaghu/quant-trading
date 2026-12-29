@@ -1,3 +1,4 @@
+import { GateBadge } from "@/components/GateAuditPanel";
 import Link from "next/link";
 import { DecisionHeader } from "@/components/DecisionHeader";
 import { AttributionTable } from "@/components/AttributionTable";
@@ -90,6 +91,8 @@ export default async function DashboardPage({
                 <th className="px-2.5 py-2">Mode</th>
                 <th className="px-2.5 py-2">01_01</th>
                 <th className="px-2.5 py-2">02_01</th>
+              <th className="px-2.5 py-2">03_01</th>
+              <th className="px-2.5 py-2">04_01</th>
                 <th className="px-2.5 py-2">Detail / Handoff</th>
               </tr>
             </thead>
@@ -97,6 +100,8 @@ export default async function DashboardPage({
               {runs.map((r) => {
                 const c01 = r.checks.find((c) => c.pattern_code === "01_01");
                 const c02 = r.checks.find((c) => c.pattern_code === "02_01");
+          const g03 = r.enrichment?.gate_audit?.["03_01"]?.status ?? "REJECTED";
+          const g04 = r.enrichment?.gate_audit?.["04_01"]?.status ?? "REJECTED";
                 return (
                   <tr key={r.run_id} className="border-b border-slate-800/60">
                     <td className="px-2.5 py-2 font-mono">{r.run_date_pt}</td>
@@ -105,7 +110,9 @@ export default async function DashboardPage({
                     <td className="px-2.5 py-2 font-mono">{r.target_mode}</td>
                     <td className="px-2.5 py-2">{c01?.decision ?? "—"}</td>
                     <td className="px-2.5 py-2">{c02?.decision ?? "—"}</td>
-                    <td className="space-x-3 px-2.5 py-2 font-mono">
+                    <td className="px-2.5 py-2"><GateBadge status={g03} /></td>
+              <td className="px-2.5 py-2"><GateBadge status={g04} /></td>
+              <td className="space-x-3 px-2.5 py-2 font-mono">
                       <Link href={`/runs/${r.run_id}`} className="text-sky-400 hover:underline">
                         Inspect
                       </Link>

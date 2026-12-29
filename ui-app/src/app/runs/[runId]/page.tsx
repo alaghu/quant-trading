@@ -1,3 +1,4 @@
+import { GateAuditPanel } from "@/components/GateAuditPanel";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DecisionHeader } from "@/components/DecisionHeader";
@@ -16,6 +17,8 @@ export default async function RunDetailPage({
   if (!detail) notFound();
 
   return (
+      <>
+      <GateAuditPanel enrichment={detail.enrichment} lockboxDate={detail.lockbox_date} />
     <main className="mx-auto max-w-7xl space-y-6 p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -43,5 +46,6 @@ export default async function RunDetailPage({
 
       <AttributionTable features={detail.features} />
     </main>
+      </>
   );
 }
