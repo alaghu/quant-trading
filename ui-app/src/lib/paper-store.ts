@@ -130,6 +130,8 @@ export interface PaperMonitorTelemetry {
   entriesTodayText: string;
   ordersTodayText: string;
   recentRegimes: PaperRegimePill[];
+  bullStreakDays: number;
+  bearStreakDays: number;
   regimeSummaryText: string;
   gapSummaryText: string;
   holdSummaryText: string;
@@ -147,6 +149,8 @@ export function getPaperMonitorTelemetry(paperDir: string): PaperMonitorTelemetr
     watchlist: ["GKOS", "CHTR", "ZS", "LSCC", "ORKA", "QLYS", "CDW", "BIIB", "MANE", "QNT", "DPZ"],
     entriesTodayText: "ORB v2: 0 · ORB v3: 0 (v3 LGBM evals: 0)",
     ordersTodayText: "v2: 0 · v3: 0 (Filled: 0, Active/GTC: 0)",
+    bullStreakDays: 1,
+    bearStreakDays: 0,
     recentRegimes: [
       { date: "2026-11-25", regime: "BEAR", tag: "hist" },
       { date: "2026-11-27", regime: "BEAR", tag: "hist" },
@@ -190,11 +194,22 @@ export function getPaperMonitorTelemetry(paperDir: string): PaperMonitorTelemetr
           });
         }
         const pills: PaperRegimePill[] = Array.from(byDate.values()).slice(-5);
+        const activePills = pills.length > 0 ? pills : fallback.recentRegimes;
+        let bullStreak = 0;
+        let bearStreak = 0;
+        const latestRegime = activePills.at(-1)?.regime;
+        if (latestRegime === "BULL") {
+          for (let i = activePills.length - 1; i >= 0 && activePills[i].regime === "BULL"; i--) bullStreak++;
+        } else if (latestRegime === "BEAR") {
+          for (let i = activePills.length - 1; i >= 0 && activePills[i].regime === "BEAR"; i--) bearStreak++;
+        }
         return {
           ...fallback,
           regimeLabel: isBull ? "BULLISH (Active)" : "BEAR / GATED",
           watchlist: wl.length > 0 ? wl : fallback.watchlist,
-          recentRegimes: pills.length > 0 ? pills : fallback.recentRegimes,
+          recentRegimes: activePills,
+          bullStreakDays: bullStreak,
+          bearStreakDays: bearStreak,
         };
       }
     }

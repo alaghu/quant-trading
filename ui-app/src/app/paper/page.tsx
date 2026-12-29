@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PaperRunnerPanel } from "@/components/PaperRunnerPanel";
+import { RegimeTimingCard } from "@/components/RegimeTimingCard";
 import { getPaperMonitorTelemetry, getPaperRunnerSnapshot } from "@/lib/paper-store";
 
 export const dynamic = "force-dynamic";
@@ -63,33 +64,28 @@ export default function PaperMonitorPage() {
 
       <PaperRunnerPanel namespaces={snapshot.namespaces} />
 
-      <section className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-4 space-y-3">
-          <h2 className="font-mono text-xs uppercase text-slate-300">Regime Duration &amp; Recent Sessions</h2>
-          <div className="flex flex-wrap gap-2">
-            {telemetry.recentRegimes.map((r) => (
-              <span
-                key={`${r.date}-${r.tag}`}
-                className={`rounded px-2 py-1 font-mono text-xs ${
-                  r.regime === "BULL"
-                    ? "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/40"
-                    : "bg-rose-500/15 text-rose-300 ring-1 ring-rose-500/40"
-                }`}
-              >
-                {r.date}: {r.regime} ({r.tag})
-              </span>
-            ))}
-          </div>
-          <p className="font-mono text-xs text-slate-400">{telemetry.regimeSummaryText}</p>
-        </div>
+      <RegimeTimingCard
+        data={{
+          baselineLabel: "2024–2025 IS BASELINE",
+          bullMeanDays: 10.86,
+          bullIqr: "2–12d",
+          bullStreakDays: telemetry.bullStreakDays,
+          bearMeanDays: 6.45,
+          bearIqr: "1–6d",
+          bearStreakDays: telemetry.bearStreakDays,
+          v2GapLabel: telemetry.gapSummaryText,
+          v2GapRatioPct: 62,
+          liveEntryStatus: "No live entry logged yet",
+          allSessionsGapText:
+            "ALL sessions gap: Mean 2.20d (Med 1.0d, P90 3d) · Avg 3.99 trades/active day · Next 3 Bull-day hit rate: 97%",
+          v3EstGapText:
+            "Est. ORB v3 avg Bull gap: ~1.9d (~35.3% pass rate) · No live v3 fill yet",
+          holdDurationText: telemetry.holdSummaryText,
+          orbWindowLabel: "INTRADAY ORB WINDOW (09:35–10:30 ET)",
+          orbMarkerPct: 24,
+        }}
+      />
 
-        <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-4 space-y-2">
-          <h2 className="font-mono text-xs uppercase text-slate-300">Cadence, Hold Duration &amp; ORB Window</h2>
-          <p className="text-xs text-slate-300">{telemetry.gapSummaryText}</p>
-          <p className="text-xs text-slate-300">{telemetry.holdSummaryText}</p>
-          <p className="font-mono text-xs text-amber-300">{telemetry.orbWindowText}</p>
-        </div>
-      </section>
     </main>
   );
 }

@@ -62,6 +62,12 @@ export default async function DashboardPage({
             Filter
           </button>
         </form>
+        <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+  <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-emerald-300 ring-1 ring-emerald-500/40">01_01 DONE (m=0)</span>
+  <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-emerald-300 ring-1 ring-emerald-500/40">02_01 DONE</span>
+  <span className="rounded bg-rose-500/15 px-2 py-0.5 text-rose-300 ring-1 ring-rose-500/40">03_01 REJECTED</span>
+  <span className="rounded bg-rose-500/15 px-2 py-0.5 text-rose-300 ring-1 ring-rose-500/40">04_01 REJECTED</span>
+</div>
       </header>
 
       {detail && (
