@@ -164,10 +164,10 @@ export function LensBranchModal({
     setParams(p.params);
   };
 
-  const lockboxDate = payload?.handoff.lockbox_date ?? "2026-01-01";
+  const lockboxDate = payload?.handoff?.lockbox_date ?? "2026-01-01";
 
   const previewDiff = useMemo<HandoffDiffRow[]>(() => {
-    const baseCheck = payload?.handoff.checks[0];
+    const baseCheck = payload?.handoff?.checks?.[0];
     const priorMap = parseMap(baseCheck?.next_params ?? "");
     const nextMap = parseMap(params);
     const keys = Array.from(new Set([...Object.keys(priorMap), ...Object.keys(nextMap)])).sort();
@@ -201,8 +201,8 @@ export function LensBranchModal({
   const handleDownloadJson = () => {
     if (!payload) return;
     const branched = {
-      ...payload.handoff,
-      branch_from_run_id: payload.handoff.run_id,
+      ...(payload?.handoff ?? {}),
+      branch_from_run_id: payload?.handoff?.run_id,
       lens_override: { scope, target, mode, assets, params, next_01: next01, next_02: next02 },
       params_diff: previewDiff,
       cli_command: cliCommand,
@@ -371,7 +371,7 @@ export function LensBranchModal({
             <button
               type="button"
               onClick={handleDownloadJson}
-              disabled={!payload}
+              disabled={!payload?.handoff}
               className="rounded-lg bg-sky-500 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-40"
             >
               Download Branched Handoff JSON

@@ -35,11 +35,13 @@ export default function CdxPage() {
   const displayRuns = cdxRuns.length > 0 ? cdxRuns : runs;
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 p-6 text-slate-100">
+    <main className="mx-auto flex max-w-7xl items-start gap-4 p-6 text-slate-100">
+      <CdxReferencePanel defaultOpen={false} lockboxDate={lockboxDate} />
+      <div className="min-w-0 flex-1 space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
         <div>
           <div className="font-mono text-xs text-sky-400">
-            CDX · 01_cdx_* DISCOVERY &amp; STRUCTURE ({source})
+            CDX · Structure &amp; Screen Stages ({source})
           </div>
           <h1 className="text-xl font-semibold">CDX Run Cards &amp; Branch Controls</h1>
           <p className="mt-1 text-xs text-slate-400">
@@ -49,11 +51,9 @@ export default function CdxPage() {
         {latest && <RunBranchTrigger runId={latest.run_id} label="Branch Latest Lens" />}
       </header>
 
-      <CdxReferencePanel defaultOpen lockboxDate={lockboxDate} />
-
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold text-slate-100">01_cdx_* Run Cards</h2>
+          <h2 className="text-base font-semibold text-slate-100">Run Cards</h2>
           <span className="font-mono text-xs text-slate-400">{displayRuns.length} runs</span>
         </div>
 
@@ -63,6 +63,8 @@ export default function CdxPage() {
             const c02 = run.checks.find((c) => c.pattern_code === "02_01");
             const pill01 = formatCheckPill("01_01", c01?.decision);
             const pill02 = formatCheckPill("02_01", c02?.decision);
+            const moveToStage = pill01.passed && pill02.passed;
+            const lensPivot = pill01.passed && !pill02.missing && !pill02.passed;
 
             return (
               <article
@@ -79,9 +81,24 @@ export default function CdxPage() {
                         {run.run_id}
                       </div>
                     </div>
-                    <span className="shrink-0 rounded bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-300">
-                      {run.source_tag}
-                    </span>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {moveToStage && (
+                        <span className="whitespace-nowrap rounded border border-emerald-400/50 bg-emerald-500/15 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-200">
+                          Move to Stage
+                        </span>
+                      )}
+                      {lensPivot && (
+                        <span
+                          title="Stay in CDX: log failure mode, pivot target/clock/lens, and re-run under IS firewall"
+                          className="whitespace-nowrap rounded border border-amber-400/50 bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] font-medium text-amber-200"
+                        >
+                          CDX: Lens Pivot
+                        </span>
+                      )}
+                      <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-300">
+                        {run.source_tag}
+                      </span>
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
@@ -128,6 +145,7 @@ export default function CdxPage() {
           })}
         </div>
       </section>
+      </div>
     </main>
   );
 }
