@@ -44,7 +44,7 @@ export default async function RunDetailPage({
       />
 
       <StructureAttributionPanel checks={detail.checks} />
-      <AttributionTable features={detail.features} />
+      <AttributionTable features={detail.features} decision={detail.checks.find((c) => c.pattern_code === "02_01")?.decision} />
     </main>
       </>
   );

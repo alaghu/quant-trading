@@ -32,7 +32,10 @@ const VERDICTS = [
 
 const columnHelper = createColumnHelper<ScanFeature>();
 
-export function AttributionTable({ features }: { features: ScanFeature[] }) {
+export function AttributionTable({
+  features,
+  decision,
+}: { features: ScanFeature[]; decision?: string }) {
   const [verdictFilter, setVerdictFilter] = useState<string>("ALL");
   const [bhOnly, setBhOnly] = useState(false);
   const [sorting, setSorting] = useState<SortingState>([{ id: "mi_nats", desc: true }]);
@@ -97,6 +100,16 @@ export function AttributionTable({ features }: { features: ScanFeature[] }) {
     getSortedRowModel: getSortedRowModel(),
   });
 
+  const isPassed =
+    !decision ||
+    decision === "Proceed to next step" ||
+    decision === "PASS" ||
+    decision === "Passed";
+  const statusLabel = isPassed ? "Passed" : "Failed";
+  const statusClass = isPassed
+    ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+    : "border-rose-500/40 bg-rose-500/15 text-rose-300";
+
   return (
     <section className="space-y-4 rounded-lg border border-slate-800 bg-slate-900/60 p-4">
       <div className="flex w-full flex-wrap items-start justify-between gap-3">
@@ -110,8 +123,8 @@ export function AttributionTable({ features }: { features: ScanFeature[] }) {
               020 · MI &amp; Lasso Feature Attribution
             </span>
   </div>
-  <span className="inline-flex items-center rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-medium text-emerald-300">
-            Passed
+  <span className={`inline-flex items-center rounded-full border ${statusClass} px-2.5 py-0.5 font-mono text-[11px] font-medium`}>
+            {statusLabel}
           </span>
 </div>
           <p className="text-xs text-slate-400">
