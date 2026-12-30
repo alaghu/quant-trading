@@ -1,5 +1,3 @@
-import { GateDecisionCards } from "@/components/GateDecisionCards";
-import { GateAuditPanel } from "@/components/GateAuditPanel";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DecisionHeader } from "@/components/DecisionHeader";
@@ -19,14 +17,13 @@ export default async function RunDetailPage({
 
   return (
       <>
-      <GateAuditPanel enrichment={detail.enrichment} lockboxDate={detail.lockbox_date} />
-      <GateDecisionCards enrichment={detail.enrichment} targetSymbol={detail.target_symbol} />
     <main className="mx-auto max-w-7xl space-y-6 p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Link href="/" className="text-xs text-sky-400 hover:underline">
             ← Back to Run Feed
           </Link>
+              <Link href="/strategy" className="ml-3 text-xs text-amber-300 hover:underline">STG 03_01–05_01 Audit</Link>
           <h1 className="mt-1 font-mono text-lg font-bold">{detail.run_id}</h1>
           <p className="text-xs text-slate-400">
             {detail.target_symbol} · {detail.target_mode} · {detail.source_tag} · source={source}
