@@ -10,7 +10,7 @@ from pathlib import Path
 
 import polars as pl
 
-PROJECT_ROOT = Path.home() / "nautilus-alpaca"
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 DB_PATH = PROJECT_ROOT / "data" / "pattern_scan_runs.db"

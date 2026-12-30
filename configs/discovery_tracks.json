@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "repo_root": "/Users/alaghu/quant-trading",
+  "is_window": {
+    "start": "2024-01-02",
+    "end": "2025-12-31",
+    "lockbox_sealed_from": "2026-01-01"
+  },
+  "gate_tiers": {
+    "STRUCTURE": { "m_rule": "m=0", "touches_pnl": false },
+    "SCREEN": { "m_rule": "m=P", "touches_pnl": false },
+    "STRATEGY": { "m_rule": "m<=4-5", "touches_pnl": true }
+  },
+  "tracks": {
+    "01_01": { "status": "DONE", "gate_tier": "STRUCTURE" },
+    "02_01": { "status": "DONE", "gate_tier": "SCREEN" },
+    "03_01": { "status": "REJECTED", "gate_tier": "STRATEGY" },
+    "04_01": { "status": "REJECTED", "gate_tier": "STRATEGY" },
+    "05_01": { "status": "REJECTED", "gate_tier": "SCREEN" },
+    "06_01": {
+      "status": "QUEUED",
+      "gate_tier": "STRUCTURE",
+      "notebook": "06_01_hmm_entropy_regimes_eq_QUEUED.ipynb"
+    }
+  },
+  "next_queued_track": "06_01_hmm_entropy_regimes_eq_QUEUED.ipynb"
+}

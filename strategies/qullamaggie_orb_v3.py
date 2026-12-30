@@ -16,8 +16,8 @@ from typing import Any
 import lightgbm as lgb
 import numpy as np
 
-DEFAULT_MODEL_PATH = Path("/Users/alaghu/nautilus-alpaca/models/qullamaggie_orb_v3_meta_lgbm.txt")
-DEFAULT_META_PATH = Path("/Users/alaghu/nautilus-alpaca/models/qullamaggie_orb_v3_meta_lgbm_meta.json")
+DEFAULT_MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "qullamaggie_orb_v3_meta_lgbm.txt"
+DEFAULT_META_PATH = Path(__file__).resolve().parents[1] / "models" / "qullamaggie_orb_v3_meta_lgbm_meta.json"
 
 EXPECTED_FEATURES: tuple[str, ...] = (
     "prev_adr_20",

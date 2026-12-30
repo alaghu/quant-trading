@@ -1,5 +1,5 @@
 export type SourceTag = "manual" | "cron" | string;
-export type GateTier = "STRUCTURE" | "SCREEN" | "STRATEGY_GATE" | string;
+export type GateTier = "STRUCTURE" | "SCREEN" | "STRATEGY" | string;
 export type DecisionLabel = "Proceed to next step" | "Rejected" | string;
 
 export type GateStatus =

@@ -1,3 +1,5 @@
+import { RunBranchTrigger } from "@/components/RunBranchTrigger";
+import { CdxReferencePanel } from "@/components/CdxReferencePanel";
 import { GateDecisionCards } from "@/components/GateDecisionCards";
 import { GateBadge } from "@/components/GateAuditPanel";
 import Link from "next/link";
@@ -87,7 +89,17 @@ export default async function DashboardPage({
         />
       )}
 
-      <section className="rounded-lg border border-slate-800 bg-slate-900/60 p-4">
+      
+      <CdxReferencePanel lockboxDate="2026-01-01" />
+      <section className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900/60 px-4 py-2.5 font-mono text-xs text-slate-300">
+        <div className="flex flex-wrap items-center gap-3">
+          <span>Memory: <strong className="text-sky-300">IS/OOS Rollup</strong></span>
+          <span>Twin Flag: <strong className="text-amber-300">|r| &ge; 0.70</strong></span>
+          <span>Hard Twin: <strong className="text-rose-300">0.85</strong></span>
+        </div>
+        <span className="text-slate-400">Registry: data/rejected_registry.json (v1.1)</span>
+      </section>
+<section className="rounded-lg border border-slate-800 bg-slate-900/60 p-4">
         <h2 className="mb-3 text-base font-semibold">Run &amp; Decision Feed</h2>
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-xs">
@@ -127,6 +139,7 @@ export default async function DashboardPage({
                       <a href={`/api/handoff/${r.run_id}`} className="text-emerald-400 hover:underline">
                         JSON Handoff
                       </a>
+                      <RunBranchTrigger runId={runs[0]?.run_id ?? "20261228T223420Z_QQQ_next_day_abs_ret_536e42"} />
                     </td>
                   </tr>
                 );

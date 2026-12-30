@@ -655,7 +655,7 @@ def main() -> None:
         sc_dir.mkdir(parents=True, exist_ok=True)
         out_path = sc_dir / f"staircase_{args.target.lower()}_{args.target_ret_mode}_2024_2025_IS.csv"
         sc_df.write_csv(out_path)
-        print(f"Gate: gate_tier=STRATEGY_GATE | m={sc_df.height} | BH-FDR=benjamini_hochberg(alpha=0.05) | bh_pass={bh_cnt}/{sc_df.height}")
+        print(f"Gate: gate_tier=STRATEGY | m={sc_df.height} | BH-FDR=benjamini_hochberg(alpha=0.05) | bh_pass={bh_cnt}/{sc_df.height}")
         print(f"DECISION: >>> {decision.upper()} <<<")
         print(f"Next: {args.next_03}")
         if boot_info:

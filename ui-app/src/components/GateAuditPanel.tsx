@@ -145,6 +145,20 @@ export function GateAuditPanel({
           <GateBadge status={ga["04_01"].status} />
         </div>
       </div>
+      {/* 05_01 Locked Lineage Card */}
+      <div className="mt-3 rounded-lg border border-rose-500/25 bg-rose-950/15 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="space-y-0.5">
+            <h3 className="text-xs font-semibold text-rose-200">
+              05_01 Return Decomposition (Direction vs. Magnitude)
+            </h3>
+            <p className="font-mono text-[11px] text-zinc-400">
+              0/10 BH-FDR | 2024-01-02..2025-12-31 IS | top_raw=UUP_mag (p=0.01183, p_bh=0.11831) | next=06_01_hmm_entropy_regimes_eq_QUEUED.ipynb
+            </p>
+          </div>
+          <GateBadge status="REJECTED" />
+        </div>
+      </div>
     </section>
   );
 }

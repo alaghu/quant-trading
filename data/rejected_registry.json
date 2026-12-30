@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.1",
+  "repo_root": "/Users/alaghu/quant-trading",
+  "firewall": {
+    "is_window": "2024-01-02..2025-12-31",
+    "lockbox_sealed_from": "2026-01-01"
+  },
+  "twin_policy": {
+    "abs_corr_flag_threshold": 0.70,
+    "abs_corr_hard_twin_threshold": 0.85,
+    "require_kappa_check": true,
+    "blocking": false
+  },
+  "entries": [
+    {
+      "track_code": "03_01",
+      "pod": "macro_universe_1d",
+      "mechanism": "quantile_staircase_breadth",
+      "clock": "1d",
+      "pit_rule": "close_t_minus_1",
+      "target_scope": "QQQ_next_day_ret_and_batch_IS",
+      "status": "REJECTED",
+      "failure_axis": "multiple_testing_null",
+      "summary": "0/4 BH-FDR passes on QQQ direction and batch IS staircase CSVs (T=491, mono=false).",
+      "revisit_condition": "Change clock/session (e.g., overnight vs. intraday) or non-price catalyst."
+    },
+    {
+      "track_code": "04_01",
+      "pod": "macro_and_crypto_mixed",
+      "mechanism": "lead_lag_cointegration",
+      "clock": "1d_and_12h",
+      "pit_rule": "close_t_minus_1_utc_aligned",
+      "target_scope": "static_pairs_and_crypto_lead_lag",
+      "status": "REJECTED",
+      "failure_axis": "regime_instability_or_no_edge",
+      "summary": "Locked REJECTED in research ledger.",
+      "revisit_condition": "Requires distinct pod, pit_rule, and pre-registered mechanism."
+    },
+    {
+      "track_code": "05_01",
+      "pod": "macro_universe_1d",
+      "mechanism": "return_decomp_dir_mag",
+      "clock": "1d",
+      "pit_rule": "close_t_minus_1",
+      "target_scope": "macro_universe_1d",
+      "status": "REJECTED",
+      "failure_axis": "fdr_survival_failure",
+      "summary": "0/10 BH-FDR passes (T=501; strongest raw UUP_mag p=0.01183, p_bh=0.11831).",
+      "revisit_condition": "Condition on causal regime/entropy state (06_01) or higher-resolution pod."
+    }
+  ]
+}

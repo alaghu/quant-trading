@@ -73,6 +73,27 @@ function resolveStrategyDir(strategy: string): string {
   return fs.existsSync(nested) ? nested : direct;
 }
 
+function getTodayEtIso(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/New_York",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
+function formatEtDateHeading(isoDate: string): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(dt);
+}
+
 export function getPaperRunnerSnapshot(opts?: { tailLimit?: number; sessionDate?: string }) {
   const tailLimit = Math.min(Math.max(opts?.tailLimit ?? 50, 1), 500);
   const sessionDate = opts?.sessionDate?.trim();
@@ -126,6 +147,7 @@ export interface PaperMonitorTelemetry {
   checkDateLabel: string;
   regimeLabel: string;
   scheduleNote: string;
+  dailyStatus?: string;
   watchlist: string[];
   entriesTodayText: string;
   ordersTodayText: string;
@@ -138,13 +160,33 @@ export interface PaperMonitorTelemetry {
   orbWindowText: string;
 }
 
+function mergeRegimePillsWithFallback(
+  livePills: PaperRegimePill[],
+  fallbackPills: PaperRegimePill[],
+  limit = 5
+): PaperRegimePill[] {
+  const byDate = new Map<string, PaperRegimePill>();
+  for (const pill of fallbackPills) {
+    byDate.set(pill.date, pill);
+  }
+  for (const pill of livePills) {
+    if (pill.date && pill.date !== "unknown") {
+      byDate.set(pill.date, pill);
+    }
+  }
+  return Array.from(byDate.values())
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-limit);
+}
+
 export function getPaperMonitorTelemetry(paperDir: string): PaperMonitorTelemetry {
   const fs = require("node:fs") as typeof import("fs");
   const path = require("node:path") as typeof import("path");
 
   const fallback: PaperMonitorTelemetry = {
     checkDateLabel: "Monday, Dec 28, 2026",
-    regimeLabel: "BULLISH (Active)",
+  dailyStatus: "NOT SCANNED TODAY",
+    regimeLabel: "NOT SCANNED TODAY",
     scheduleNote: "Ran 06:15 PT (09:15 ET)",
     watchlist: ["GKOS", "CHTR", "ZS", "LSCC", "ORKA", "QLYS", "CDW", "BIIB", "MANE", "QNT", "DPZ"],
     entriesTodayText: "ORB v2: 0 · ORB v3: 0 (v3 LGBM evals: 0)",
@@ -194,7 +236,7 @@ export function getPaperMonitorTelemetry(paperDir: string): PaperMonitorTelemetr
           });
         }
         const pills: PaperRegimePill[] = Array.from(byDate.values()).slice(-5);
-        const activePills = pills.length > 0 ? pills : fallback.recentRegimes;
+        const activePills = mergeRegimePillsWithFallback(pills, fallback.recentRegimes, 5);
         let bullStreak = 0;
         let bearStreak = 0;
         const latestRegime = activePills.at(-1)?.regime;
@@ -203,9 +245,27 @@ export function getPaperMonitorTelemetry(paperDir: string): PaperMonitorTelemetr
         } else if (latestRegime === "BEAR") {
           for (let i = activePills.length - 1; i >= 0 && activePills[i].regime === "BEAR"; i--) bearStreak++;
         }
+        const todayEt = getTodayEtIso();
+        const latestSessionDate = String(latest.session_date ?? latest.date ?? "");
+        const isTodaySession = latestSessionDate === todayEt;
+        const hasErrorToday = isTodaySession && Number(latest.err_log_bytes ?? 0) > 0;
+        const dailyStatus = !isTodaySession
+          ? "NOT SCANNED TODAY"
+          : hasErrorToday
+            ? "ERRORED TODAY"
+            : "SCANNED";
+        const scheduleNote = !isTodaySession
+          ? `No ${todayEt} session in sessions.jsonl yet · Latest: ${latestSessionDate || "none"}`
+          : hasErrorToday
+            ? "Errored today (non-empty err.log) · Check paper_orb_*.err.log"
+            : fallback.scheduleNote;
+
         return {
           ...fallback,
-          regimeLabel: isBull ? "BULLISH (Active)" : "BEAR / GATED",
+          checkDateLabel: formatEtDateHeading(todayEt),
+          dailyStatus,
+          scheduleNote,
+          regimeLabel: !isTodaySession ? "NOT SCANNED TODAY" : hasErrorToday ? "ERRORED TODAY" : (isBull ? "BULLISH (Active)" : "BEAR / GATED"),
           watchlist: wl.length > 0 ? wl : fallback.watchlist,
           recentRegimes: activePills,
           bullStreakDays: bullStreak,

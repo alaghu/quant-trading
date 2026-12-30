@@ -5,6 +5,27 @@ import { getPaperMonitorTelemetry, getPaperRunnerSnapshot } from "@/lib/paper-st
 
 export const dynamic = "force-dynamic";
 
+function formatEtDateHeading(isoDate: string): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(dt);
+}
+
+function getTodayEtIso(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/New_York",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
 export default function PaperMonitorPage() {
   const snapshot = getPaperRunnerSnapshot({ tailLimit: 50 });
   const telemetry = getPaperMonitorTelemetry(snapshot.paper_dir);
@@ -37,9 +58,20 @@ export default function PaperMonitorPage() {
         <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-4">
           <div className="font-mono text-[11px] uppercase text-slate-400">Daily Check Date (ET)</div>
           <div className="mt-1 text-lg font-semibold">{telemetry.checkDateLabel}</div>
-          <p className="mt-2 text-xs text-slate-400">
-            QQQ Regime: <span className="text-emerald-300">{telemetry.regimeLabel}</span> · {telemetry.scheduleNote}
-          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+            <span
+              className={`rounded px-2 py-0.5 font-mono text-[11px] ring-1 ${
+                telemetry.regimeLabel === "NOT SCANNED TODAY"
+                  ? "bg-amber-500/15 text-amber-300 ring-amber-500/40"
+                  : telemetry.regimeLabel === "ERRORED TODAY"
+                    ? "bg-rose-500/15 text-rose-300 ring-rose-500/40"
+                    : "bg-emerald-500/15 text-emerald-300 ring-emerald-500/40"
+              }`}
+            >
+              {telemetry.regimeLabel}
+            </span>
+            <span>{telemetry.scheduleNote}</span>
+          </div>
           <div className="mt-2 flex flex-wrap gap-1">
             {telemetry.watchlist.map((sym) => (
               <span key={sym} className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-200">

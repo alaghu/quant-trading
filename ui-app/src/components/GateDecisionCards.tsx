@@ -39,7 +39,7 @@ export function GateDecisionCards({
       <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="font-mono text-xs text-slate-400">
-            Gate: STRATEGY_GATE | m={primary03?.total_factors ?? 4} | bh_pass=
+            Gate: STRATEGY | m={primary03?.total_factors ?? 4} | bh_pass=
             {primary03?.bh_pass ?? "0/4"}
           </div>
           <span
@@ -76,7 +76,7 @@ export function GateDecisionCards({
       <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="font-mono text-xs text-slate-400">
-            Gate: STRATEGY_GATE | m=4 | bh_pass=0/4
+            Gate: STRATEGY | m=4 | bh_pass=0/4
           </div>
           <span
             className={`rounded px-2.5 py-1 font-mono text-xs font-semibold uppercase ${statusPill(
@@ -94,7 +94,7 @@ export function GateDecisionCards({
         <div className="mt-3 rounded bg-slate-950/90 p-2.5 font-mono text-xs text-slate-300">
           <div>
             <span className="text-sky-400">Next:</span> Locked REJECTED in ledger ·
-            Queued: 05_01_return_decomp_dir_mag_eq_QUEUED.ipynb
+            Queued: 06_01_hmm_entropy_regimes_eq_QUEUED.ipynb
           </div>
           <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-400">
             <span>window=2024–2025 IS</span>

@@ -223,9 +223,16 @@ function buildRunEnrichment(run: ScanRun, checks: ScanCheck[]): RunEnrichment {
   };
 }
 
+function normalizeGateTier(tier: string | null | undefined): string {
+  const raw = (tier ?? "").trim();
+  if (raw === "STRATEGY_GATE") return "STRATEGY";
+  return raw || "UNKNOWN";
+}
+
 function enrichCheck(check: ScanCheck): ScanCheck {
   return {
     ...check,
+    gate_tier: normalizeGateTier(check.gate_tier),
     metrics_parsed: safeParseJson<ParsedStructureMetrics>(check.metrics_json, {}),
   };
 }
@@ -281,7 +288,7 @@ function readFromJsonl(filters: RunFilters): RunDetail[] {
         run_id: run.run_id,
         pattern_code: String(c.pattern_code ?? ""),
         pattern_name: String(c.pattern_name ?? ""),
-        gate_tier: String(c.gate_tier ?? ""),
+        gate_tier: normalizeGateTier(String(c.gate_tier ?? "")),
         m: Number(c.m ?? 0),
         bh_method: c.bh_method ? String(c.bh_method) : null,
         bh_pass_count: typeof c.bh_pass_count === "number" ? c.bh_pass_count : null,
