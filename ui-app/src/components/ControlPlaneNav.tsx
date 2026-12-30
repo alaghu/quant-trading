@@ -17,16 +17,6 @@ export function ControlPlaneNav() {
       aria-label="Control plane modules"
       className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900/90 p-1"
     >
-      <Link
-        href="/"
-        className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
-          pathname === "/"
-            ? "bg-slate-800 text-slate-100"
-            : "text-slate-400 hover:text-slate-200"
-        }`}
-      >
-        Feed
-      </Link>
       {NAV_ITEMS.map((item) => {
         const active =
           pathname === item.href ||
