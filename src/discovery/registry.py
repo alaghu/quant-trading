@@ -8,6 +8,7 @@ import polars as pl
 from src.discovery.contracts import CheckResult, DiscoveryRequest
 from src.discovery.methods.screen_010 import run_screen_010
 from src.discovery.methods.structure_010 import run_structure_010
+from src.discovery.methods.structure_012 import run_structure_012
 
 RunnerFn = Callable[[pl.DataFrame, DiscoveryRequest], CheckResult]
 
@@ -65,8 +66,8 @@ REGISTRY: dict[str, MethodSpec] = {
         pattern_code="01_02",
         stage_code="structure_012",
         gate_tier="STRUCTURE",
-        runner=None,
-        implemented=False,
+        runner=run_structure_012,
+        implemented=True,
         description="Overnight vs. Intraday split SVD (N=44, m=0)",
     ),
     "hmm_entropy_regime": MethodSpec(
