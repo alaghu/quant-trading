@@ -79,6 +79,7 @@ export interface ParsedStructureMetrics {
 export interface ScanCheck {
   run_id: string;
   pattern_code: string;
+  stage_code?: string;
   pattern_name: string;
   gate_tier: GateTier;
   m: number;
@@ -99,6 +100,7 @@ export interface ScanCheck {
 export interface ScanFeature {
   run_id: string;
   pattern_code: string;
+  stage_code?: string;
   target_symbol: string;
   target_mode: string;
   feature: string;

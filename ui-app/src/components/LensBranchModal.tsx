@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 
 export interface HandoffDiffRow {
   key: string;
@@ -116,6 +117,7 @@ export function LensBranchModal({
   onClose: () => void;
 }) {
   const [payload, setPayload] = useState<HandoffResponsePayload | null>(null);
+  const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -126,6 +128,22 @@ export function LensBranchModal({
   const [idxJob, setIdxJob] = useState<{ job_id: string; status: string; dashboard_url?: string } | null>(null);
 
   const [presetId, setPresetId] = useState<string>(LENS_PRESETS[3].id);
+  const [modeMap, setModeMap] = useState<Record<string, { stage_code: string; gate_tier: string; implemented: boolean }>>({});
+  useEffect(() => {
+    let active = true;
+    fetch("/api/cdx/modes")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active || !data?.modes) return;
+        const next: Record<string, { stage_code: string; gate_tier: string; implemented: boolean }> = {};
+        for (const m of data.modes) {
+          next[m.mode] = { stage_code: m.stage_code, gate_tier: m.gate_tier, implemented: Boolean(m.implemented) };
+        }
+        setModeMap(next);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
   const [scope, setScope] = useState<"same_universe" | "new_universe">("new_universe");
   const [target, setTarget] = useState("QQQ");
   const [mode, setMode] = useState("hmm_entropy_regime");
@@ -230,7 +248,7 @@ export function LensBranchModal({
     setDispatching(true);
     setDispatchError(null);
     try {
-      const res = await fetch("/api/idx/dispatch", {
+      const res = await fetch("/api/cdx/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -245,7 +263,13 @@ export function LensBranchModal({
         setDispatchError(data?.error ?? "Dispatch failed");
       } else {
         setDispatchResult(data);
-        if (data?.job_id) setIdxJob({ job_id: String(data.job_id), status: String(data.status ?? "QUEUED"), dashboard_url: data.dashboard_url ? String(data.dashboard_url) : "/cdx" });
+        router.refresh();
+        const job = data?.job ?? data;
+        if (job?.job_id) {
+          setIdxJob({ job_id: String(job.job_id), status: String(job.status ?? "QUEUED"), dashboard_url: job.dashboard_url ? String(job.dashboard_url) : "/cdx" });
+        } else {
+          setDispatchError(`Unexpected /api/cdx/jobs response: ${JSON.stringify(data).slice(0, 140)}`);
+        }
       }
     } catch (e) {
       setDispatchError(String(e));
@@ -277,7 +301,7 @@ export function LensBranchModal({
                 IS/OOS &lt; {lockboxDate}
               </span>
             </div>
-            <p className="mt-0.5 font-mono text-xs text-slate-400">{freshDiscovery ? "Isolated IS-Only Run (seed: null · writes /tmp dry-run)" : `Source run: ${runId}`}</p>
+            <p className="mt-0.5 font-mono text-xs text-slate-400">{freshDiscovery ? "Isolated IS-Only Run (seed: null · dispatches via /api/cdx/jobs → SQLite)" : `Source run: ${runId}`}</p>
           </div>
           <button
             type="button"
@@ -415,14 +439,20 @@ export function LensBranchModal({
             </pre>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-1">
+          {dispatchError && (
+          <div className="rounded border border-rose-500/40 bg-rose-500/10 px-3 py-2 font-mono text-xs text-rose-200">
+            {dispatchError}
+          </div>
+        )}
+
+        <div className="flex items-center justify-end gap-2 pt-1">
             <button
               type="button"
               onClick={handleRunInCdx}
               disabled={dispatching || Boolean(idxJob)}
               className="rounded border border-emerald-400/50 bg-emerald-500/20 px-3 py-1.5 font-mono text-xs text-emerald-100 hover:bg-emerald-500/30 disabled:opacity-50"
             >
-              {dispatching ? "Starting IDX Run..." : idxJob ? `IDX Queued (${idxJob.status})` : "Run in IDX"}
+              {dispatching ? "Starting CDX Run..." : idxJob ? `CDX Queued (DB) (${idxJob.status})` : "Run Discovery (DB)"}
             </button>
             <button
               type="button"

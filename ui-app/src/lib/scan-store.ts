@@ -223,6 +223,21 @@ function buildRunEnrichment(run: ScanRun, checks: ScanCheck[]): RunEnrichment {
   };
 }
 
+const LEGACY_PATTERN_TO_STAGE: Record<string, string> = {
+  "01_01": "structure_010",
+  "01_02": "structure_012",
+  "06_01": "structure_020",
+  "02_01": "screen_010",
+  "05_01": "screen_020",
+  "03_01": "strategy_010",
+};
+
+function normalizeStageCode(patternCode: string | null | undefined, stageCode?: string | null): string {
+  if (stageCode && stageCode.trim()) return stageCode.trim();
+  const key = String(patternCode ?? "").trim();
+  return LEGACY_PATTERN_TO_STAGE[key] ?? key;
+}
+
 function normalizeGateTier(tier: string | null | undefined): string {
   const raw = (tier ?? "").trim();
   if (raw === "STRATEGY_GATE") return "STRATEGY";
@@ -232,6 +247,7 @@ function normalizeGateTier(tier: string | null | undefined): string {
 function enrichCheck(check: ScanCheck): ScanCheck {
   return {
     ...check,
+    stage_code: normalizeStageCode(check.pattern_code, check.stage_code),
     gate_tier: normalizeGateTier(check.gate_tier),
     metrics_parsed: safeParseJson<ParsedStructureMetrics>(check.metrics_json, {}),
   };
@@ -287,6 +303,7 @@ function readFromJsonl(filters: RunFilters): RunDetail[] {
       return {
         run_id: run.run_id,
         pattern_code: String(c.pattern_code ?? ""),
+        stage_code: normalizeStageCode(String(c.pattern_code ?? ""), c.stage_code ? String(c.stage_code) : null),
         pattern_name: String(c.pattern_name ?? ""),
         gate_tier: normalizeGateTier(String(c.gate_tier ?? "")),
         m: Number(c.m ?? 0),
@@ -309,6 +326,7 @@ function readFromJsonl(filters: RunFilters): RunDetail[] {
     const features: ScanFeature[] = rawFeatures.map((f) => ({
       run_id: run.run_id,
       pattern_code: String(f.pattern_code ?? "02_01"),
+      stage_code: normalizeStageCode(String(f.pattern_code ?? "02_01"), f.stage_code ? String(f.stage_code) : null),
       target_symbol: run.target_symbol,
       target_mode: run.target_mode,
       feature: String(f.feature ?? ""),
