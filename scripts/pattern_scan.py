@@ -12,6 +12,16 @@ Usage:
 
 from __future__ import annotations
 
+import json
+import sys
+from pathlib import Path
+_REPO_ROOT = str(Path(__file__).resolve().parent.parent)
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+from src.discovery.contracts import DiscoveryRequest
+from src.discovery.pods import load_macro_is
+from src.discovery.registry import REGISTRY, STRUCTURE_RUNNER, list_modes_manifest
+
 import argparse
 from datetime import date
 import sys
@@ -639,7 +649,11 @@ def main() -> None:
     parser.add_argument("--next-02", default=None, help="Override 02_01 next experiment spec")
     parser.add_argument("--source", default="manual", choices=["manual", "cron"], help="Tag run origin for DB/JSONL queries")
     parser.add_argument("--no-db", action="store_true", help="Skip writing SQLite/JSONL history for this run")
+    parser.add_argument("--list-modes", action="store_true", help="Print JSON manifest of registered discovery modes and exit")
     args = parser.parse_args()
+    if args.list_modes:
+        print(json.dumps(list_modes_manifest(), indent=2))
+        return
     NEXT_CFG["override_01"] = args.next_01
     NEXT_CFG["override_02"] = args.next_02
 
@@ -665,18 +679,54 @@ def main() -> None:
     print(f"Input: {MACRO_PATH.name} | IS cutoff < {LOCKBOX_DATE} (2026+ SEALED)")
     RUN_META.clear()
     t0_run = time.perf_counter()
-    _, out_01_text = _tee_call(run_structure_01, macro_is)
-    if "01_01" in RUN_META:
-        RUN_META["01_01"].update(_parse_01_details(out_01_text))
-    summary = run_attribution_02(
-        macro_is=macro_is,
-        target_symbol=args.target.upper(),
-        target_mode=args.mode,
+    req = DiscoveryRequest(
+        target=args.target.upper(),
+        mode=args.mode,
         k_neighbors=args.k_neighbors,
         n_perm=args.n_perm,
         block_len=args.block_len,
         use_log1p=not args.no_log1p,
+        target_ret_mode=args.target_ret_mode,
+        next_01=args.next_01,
+        next_02=args.next_02,
+        next_03=args.next_03,
+        source=args.source,
     )
+    res_01 = STRUCTURE_RUNNER(macro_is, req)
+    RUN_META["01_01"] = {
+        "pattern_code": res_01.pattern_code,
+        "pattern_name": res_01.pattern_name,
+        "gate_tier": res_01.gate_tier,
+        "m": res_01.m,
+        "decision": res_01.decision,
+        "next_spec_raw": res_01.next_spec,
+        "n_rows": res_01.n_rows,
+        "n_cols": res_01.n_cols,
+        **res_01.metrics,
+    }
+    print(f"Gate: gate_tier={res_01.gate_tier} | m={res_01.m} | BH-FDR=N/A (MP lambda_+={res_01.metrics['lambda_plus']:.3f}) | bh_pass=N/A | decision={res_01.decision}")
+    print(f"  Next: {res_01.next_spec}")
+
+    spec = REGISTRY[args.mode]
+    if spec.runner is None:
+        raise ValueError(f"Mode '{args.mode}' is not wired to a src.discovery runner.")
+    res_02 = spec.runner(macro_is, req)
+    RUN_META["02_01"] = {
+        "pattern_code": res_02.pattern_code,
+        "pattern_name": res_02.pattern_name,
+        "gate_tier": res_02.gate_tier,
+        "m": res_02.m,
+        "bh_method": res_02.bh_method,
+        "bh_pass_count": res_02.bh_pass_count,
+        "decision": res_02.decision,
+        "next_spec_raw": res_02.next_spec,
+        "n_rows": res_02.n_rows,
+        "n_cols": res_02.n_cols,
+        **res_02.metrics,
+    }
+    print(f"Gate: gate_tier={res_02.gate_tier} | m={res_02.m} | BH-FDR={res_02.bh_method} | bh_pass={res_02.bh_pass_count}/{res_02.m} | decision={res_02.decision}")
+    print(f"  Next: {res_02.next_spec}")
+    summary = res_02.features_df
 
     out_path = DATA_DIR / f"pattern_scan_{args.target.lower()}_{args.mode}.csv"
     summary.write_csv(out_path)
