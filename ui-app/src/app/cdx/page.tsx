@@ -5,6 +5,26 @@ import { RunBranchTrigger } from "@/components/RunBranchTrigger";
 
 export const dynamic = "force-dynamic";
 
+function formatCheckPill(code: "01_01" | "02_01", decision?: string | null) {
+  const meta =
+    code === "01_01"
+      ? { gate: "Structure", codeNum: "010", name: "SVD" }
+      : { gate: "Structure", codeNum: "020", name: "Causal HMM" };
+
+  const normalized = (decision ?? "").toLowerCase();
+  const status = !decision
+    ? "—"
+    : normalized.includes("reject") || normalized.includes("fail")
+      ? "Failed"
+      : "Passed";
+
+  return {
+    label: `${meta.gate}: ${meta.codeNum} - ${meta.name}: ${status}`,
+    passed: status === "Passed",
+    missing: !decision,
+  };
+}
+
 export default function CdxPage() {
   const { runs, source } = listRuns({ limit: 12 });
   const latest = runs[0];
@@ -41,35 +61,57 @@ export default function CdxPage() {
           {displayRuns.map((run) => {
             const c01 = run.checks.find((c) => c.pattern_code === "01_01");
             const c02 = run.checks.find((c) => c.pattern_code === "02_01");
+            const pill01 = formatCheckPill("01_01", c01?.decision);
+            const pill02 = formatCheckPill("02_01", c02?.decision);
+
             return (
               <article
                 key={run.run_id}
-                className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-3"
+                className="flex flex-col justify-between rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-3"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="font-mono text-xs text-sky-300">
-                      {run.target_symbol} · {run.target_mode}
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-mono text-xs text-sky-300">
+                        {run.target_symbol} · {run.target_mode}
+                      </div>
+                      <div className="mt-0.5 font-mono text-xs text-slate-400 break-all">
+                        {run.run_id}
+                      </div>
                     </div>
-                    <div className="mt-0.5 font-mono text-xs text-slate-400 break-all">
-                      {run.run_id}
-                    </div>
+                    <span className="shrink-0 rounded bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-300">
+                      {run.source_tag}
+                    </span>
                   </div>
-                  <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-300">
-                    {run.source_tag}
-                  </span>
-                </div>
 
-                <div className="flex flex-wrap gap-2 font-mono text-[11px]">
-                  <span className="rounded border border-slate-700 bg-slate-950 px-2 py-0.5 text-slate-300">
-                    01_01: {c01?.decision ?? "—"}
-                  </span>
-                  <span className="rounded border border-slate-700 bg-slate-950 px-2 py-0.5 text-slate-300">
-                    02_01: {c02?.decision ?? "—"}
-                  </span>
-                  <span className="rounded border border-slate-700 bg-slate-950 px-2 py-0.5 text-slate-400">
-                    {run.run_date_pt || "—"} · {run.elapsed_sec !== null ? `${run.elapsed_sec.toFixed(2)}s` : "—"}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                    <span
+                      className={`whitespace-nowrap rounded border px-2 py-0.5 ${
+                        pill01.missing
+                          ? "border-slate-700 bg-slate-950 text-slate-400"
+                          : pill01.passed
+                            ? "border-emerald-500/40 bg-emerald-950/60 text-emerald-300"
+                            : "border-rose-500/40 bg-rose-950/60 text-rose-300"
+                      }`}
+                    >
+                      {pill01.label}
+                    </span>
+                    <span
+                      className={`whitespace-nowrap rounded border px-2 py-0.5 ${
+                        pill02.missing
+                          ? "border-slate-700 bg-slate-950 text-slate-400"
+                          : pill02.passed
+                            ? "border-emerald-500/40 bg-emerald-950/60 text-emerald-300"
+                            : "border-rose-500/40 bg-rose-950/60 text-rose-300"
+                      }`}
+                    >
+                      {pill02.label}
+                    </span>
+                    <span className="whitespace-nowrap rounded border border-slate-700 bg-slate-950 px-2 py-0.5 text-slate-400">
+                      {run.run_date_pt || "—"} ·{" "}
+                      {run.elapsed_sec !== null ? `${run.elapsed_sec.toFixed(2)}s` : "—"}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
