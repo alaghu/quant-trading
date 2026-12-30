@@ -123,6 +123,7 @@ export function LensBranchModal({
   const [dispatching, setDispatching] = useState(false);
   const [dispatchError, setDispatchError] = useState<string | null>(null);
   const [dispatchResult, setDispatchResult] = useState<Record<string, unknown> | null>(null);
+  const [idxJob, setIdxJob] = useState<{ job_id: string; status: string; dashboard_url?: string } | null>(null);
 
   const [presetId, setPresetId] = useState<string>(LENS_PRESETS[3].id);
   const [scope, setScope] = useState<"same_universe" | "new_universe">("new_universe");
@@ -229,7 +230,7 @@ export function LensBranchModal({
     setDispatching(true);
     setDispatchError(null);
     try {
-      const res = await fetch("/api/cdx/dispatch", {
+      const res = await fetch("/api/idx/dispatch", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -244,6 +245,7 @@ export function LensBranchModal({
         setDispatchError(data?.error ?? "Dispatch failed");
       } else {
         setDispatchResult(data);
+        if (data?.job_id) setIdxJob({ job_id: String(data.job_id), status: String(data.status ?? "QUEUED"), dashboard_url: data.dashboard_url ? String(data.dashboard_url) : "/cdx" });
       }
     } catch (e) {
       setDispatchError(String(e));
@@ -417,10 +419,10 @@ export function LensBranchModal({
             <button
               type="button"
               onClick={handleRunInCdx}
-              disabled={dispatching}
+              disabled={dispatching || Boolean(idxJob)}
               className="rounded border border-emerald-400/50 bg-emerald-500/20 px-3 py-1.5 font-mono text-xs text-emerald-100 hover:bg-emerald-500/30 disabled:opacity-50"
             >
-              {dispatching ? "Running (IS-Only)..." : "Run in CDX (IS-Only)"}
+              {dispatching ? "Starting IDX Run..." : idxJob ? `IDX Queued (${idxJob.status})` : "Run in IDX"}
             </button>
             <button
               type="button"
