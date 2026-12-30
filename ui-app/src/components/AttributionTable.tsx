@@ -99,9 +99,21 @@ export function AttributionTable({ features }: { features: ScanFeature[] }) {
 
   return (
     <section className="space-y-4 rounded-lg border border-slate-800 bg-slate-900/60 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex w-full flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-slate-100">02_01 Feature Attribution Matrix</h2>
+          <div className="flex w-full items-center justify-between gap-3">
+  <div className="flex flex-wrap items-center gap-2">
+    <span className="inline-flex items-center rounded-full border border-sky-500/40 bg-sky-500/15 px-2.5 py-0.5 font-mono text-[11px] font-medium text-sky-300">
+              Screen
+            </span>
+            <span className="inline-flex items-center rounded-full border border-slate-700 bg-slate-800/90 px-2.5 py-0.5 font-mono text-[11px] text-slate-200">
+              020 · MI &amp; Lasso Feature Attribution
+            </span>
+  </div>
+  <span className="inline-flex items-center rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-medium text-emerald-300">
+            Passed
+          </span>
+</div>
           <p className="text-xs text-slate-400">
             {filtered.length} / {features.length} features · Block-perm 95% ceiling:{" "}
             <span className="font-mono text-amber-300">{ceiling.toFixed(4)} nats</span>
