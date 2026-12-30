@@ -108,8 +108,10 @@ export function LensBranchModal({
   runId,
   open,
   onClose,
+  defaultFresh = false,
 }: {
   runId: string;
+  defaultFresh?: boolean;
   open: boolean;
   onClose: () => void;
 }) {
@@ -117,6 +119,10 @@ export function LensBranchModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [freshDiscovery, setFreshDiscovery] = useState(Boolean(defaultFresh));
+  const [dispatching, setDispatching] = useState(false);
+  const [dispatchError, setDispatchError] = useState<string | null>(null);
+  const [dispatchResult, setDispatchResult] = useState<Record<string, unknown> | null>(null);
 
   const [presetId, setPresetId] = useState<string>(LENS_PRESETS[3].id);
   const [scope, setScope] = useState<"same_universe" | "new_universe">("new_universe");
@@ -132,6 +138,7 @@ export function LensBranchModal({
     let active = true;
     setLoading(true);
     setError(null);
+    setFreshDiscovery(Boolean(defaultFresh));
     fetch(`/api/handoff/${encodeURIComponent(runId)}`, { cache: "no-store" })
       .then(async (res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -218,18 +225,57 @@ export function LensBranchModal({
 
   if (!open) return null;
 
+  async function handleRunInCdx() {
+    setDispatching(true);
+    setDispatchError(null);
+    try {
+      const res = await fetch("/api/cdx/dispatch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          target: "QQQ",
+          mode: "overnight_vs_intraday",
+          lockboxDate: "2026-01-01",
+          freshDiscovery,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setDispatchError(data?.error ?? "Dispatch failed");
+      } else {
+        setDispatchResult(data);
+      }
+    } catch (e) {
+      setDispatchError(String(e));
+    } finally {
+      setDispatching(false);
+    }
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
       <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-slate-700 bg-slate-900 p-5 text-slate-100 shadow-2xl">
         <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-3">
           <div>
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setFreshDiscovery((v) => !v)}
+                aria-pressed={freshDiscovery}
+                className={`rounded border px-2.5 py-1 font-mono text-[11px] font-medium transition ${
+                  freshDiscovery
+                    ? "border-emerald-400 bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/50"
+                    : "border-amber-400/70 bg-amber-500/15 text-amber-200 ring-1 ring-amber-400/40 hover:bg-amber-500/25"
+                }`}
+              >
+                {freshDiscovery ? "Fresh Discovery (seed: null)" : "Branched Lineage (click for Fresh)"}
+              </button>
               <h2 className="text-base font-semibold">Branch Lens · Bidirectional Handoff</h2>
               <span className="rounded bg-emerald-500/15 px-2 py-0.5 font-mono text-[11px] text-emerald-300 ring-1 ring-emerald-500/30">
                 IS/OOS &lt; {lockboxDate}
               </span>
             </div>
-            <p className="mt-0.5 font-mono text-xs text-slate-400">Source run: {runId}</p>
+            <p className="mt-0.5 font-mono text-xs text-slate-400">{freshDiscovery ? "Isolated IS-Only Run (seed: null · writes /tmp dry-run)" : `Source run: ${runId}`}</p>
           </div>
           <button
             type="button"
@@ -368,6 +414,14 @@ export function LensBranchModal({
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={handleRunInCdx}
+              disabled={dispatching}
+              className="rounded border border-emerald-400/50 bg-emerald-500/20 px-3 py-1.5 font-mono text-xs text-emerald-100 hover:bg-emerald-500/30 disabled:opacity-50"
+            >
+              {dispatching ? "Running (IS-Only)..." : "Run in CDX (IS-Only)"}
+            </button>
             <button
               type="button"
               onClick={handleDownloadJson}

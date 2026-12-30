@@ -5,23 +5,43 @@ import { RunBranchTrigger } from "@/components/RunBranchTrigger";
 
 export const dynamic = "force-dynamic";
 
-function formatCheckPill(code: "01_01" | "02_01", decision?: string | null) {
-  const meta =
+function formatCheckPill(
+  code: "01_01" | "02_01",
+  decision?: string | null,
+  gateTier?: string | null,
+  patternName?: string | null
+) {
+  const tierRaw = (gateTier ?? "").toUpperCase();
+  const defaultGate = code === "01_01" ? "Structure" : "Screen";
+  const gate =
+    tierRaw === "STRUCTURE"
+      ? "Structure"
+      : tierRaw === "SCREEN"
+        ? "Screen"
+        : tierRaw === "STRATEGY" || tierRaw === "STRATEGY_GATE"
+          ? "Strategy"
+          : defaultGate;
+
+  const codeNum = code === "01_01" ? "010" : "020";
+  const method =
     code === "01_01"
-      ? { gate: "Structure", codeNum: "010", name: "SVD" }
-      : { gate: "Structure", codeNum: "020", name: "Causal HMM" };
+      ? "SVD"
+      : (patternName ?? "").toLowerCase().includes("hmm")
+        ? "Causal HMM"
+        : "MI & Lasso";
 
   const normalized = (decision ?? "").toLowerCase();
-  const status = !decision
+  const missing = !decision;
+  const status = missing
     ? "—"
     : normalized.includes("reject") || normalized.includes("fail")
       ? "Failed"
       : "Passed";
 
   return {
-    label: `${meta.gate}: ${meta.codeNum} - ${meta.name}: ${status}`,
+    label: `${gate}: ${codeNum} - ${method}: ${status}`,
     passed: status === "Passed",
-    missing: !decision,
+    missing,
   };
 }
 
@@ -48,7 +68,7 @@ export default function CdxPage() {
             Read-only 2024–2025 IS discovery runs · Lockbox sealed &lt; {lockboxDate}
           </p>
         </div>
-        {latest && <RunBranchTrigger runId={latest.run_id} label="Branch Latest Lens" />}
+        {latest && <RunBranchTrigger runId={latest.run_id} label="New CDX Discovery" defaultFresh />}
       </header>
 
       <section className="space-y-3">
@@ -61,8 +81,8 @@ export default function CdxPage() {
           {displayRuns.map((run) => {
             const c01 = run.checks.find((c) => c.pattern_code === "01_01");
             const c02 = run.checks.find((c) => c.pattern_code === "02_01");
-            const pill01 = formatCheckPill("01_01", c01?.decision);
-            const pill02 = formatCheckPill("02_01", c02?.decision);
+            const pill01 = formatCheckPill("01_01", c01?.decision, c01?.gate_tier, c01?.pattern_name);
+            const pill02 = formatCheckPill("02_01", c02?.decision, c02?.gate_tier, c02?.pattern_name);
             const moveToStage = pill01.passed && pill02.passed;
             const lensPivot = pill01.passed && !pill02.missing && !pill02.passed;
 

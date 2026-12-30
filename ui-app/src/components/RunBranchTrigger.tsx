@@ -5,10 +5,12 @@ import { LensBranchModal } from "@/components/LensBranchModal";
 
 export function RunBranchTrigger({
   runId,
+  defaultFresh = false,
   label = "Branch Lens",
 }: {
   runId: string;
   label?: string;
+  defaultFresh?: boolean;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -21,7 +23,8 @@ export function RunBranchTrigger({
       >
         {label}
       </button>
-      <LensBranchModal runId={runId} open={open} onClose={() => setOpen(false)} />
+      <LensBranchModal
+          defaultFresh={defaultFresh} runId={runId} open={open} onClose={() => setOpen(false)} />
     </>
   );
 }
