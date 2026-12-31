@@ -1,0 +1,14 @@
+{
+  "pod_id": "fred_pit_macro_1d",
+  "source_path": "data/fred_pit_macro_1d.parquet",
+  "sha256": "6fe621aef989f90da2c2781d81f8894ffedad8546c74b0cc3ca9d0522a8afbf2",
+  "row_count": 730,
+  "row_count_is": 730,
+  "min_date": "2024-01-02",
+  "max_date": "2025-12-31",
+  "max_date_is": "2025-12-31",
+  "lockbox_date": "2026-01-01",
+  "pit_rule": "realtime_vintage_bounded_2024_2025",
+  "status": "PASS",
+  "verified_ts_utc": "2026-12-31T20:43:17.482080+00:00"
+}
