@@ -12,10 +12,13 @@ const SCRIPT_PATH = path.join(REPO_ROOT, "scripts", "pattern_scan.py");
 const JOBS_DIR = "/tmp/cdx_jobs";
 
 const ALLOWED_MODES = new Set([
-  "next_day_ret",
+"next_day_ret",
   "next_day_abs_ret",
   "same_day_hedge",
   "staircase",
+  "overnight_vs_intraday",
+  "hmm_entropy_regime",
+  "lead_lag_coint",
 ]);
 
 function readJobs() {

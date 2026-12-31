@@ -143,7 +143,9 @@ export default function CdxPage() {
             const c01 = run.checks.find((c) => c.pattern_code === "01_01");
             const c02 = run.checks.find((c) => c.pattern_code === "02_01");
             const pill01 = formatCheckPill("01_01", c01?.decision, c01?.gate_tier, c01?.pattern_name);
-            const pill02 = formatCheckPill("02_01", c02?.decision, c02?.gate_tier, c02?.pattern_name);
+            const pill02 = c02?.decision
+  ? formatCheckPill("02_01", c02.decision, c02.gate_tier, c02.pattern_name)
+  : { label: "Screen : N/A as m=0", tone: "neutral", passed: false, missing: true };
             const moveToStage = pill01.passed && pill02.passed;
             const lensPivot = pill01.passed && !pill02.missing && !pill02.passed;
 
@@ -282,7 +284,7 @@ export default function CdxPage() {
                             : "border-amber-500/40 bg-amber-500/10 text-amber-200"
                       }`}
                     >
-                      Screen: 020 - MI &amp; Lasso: {job.screen_020}
+                      {job.screen_020 === "Passed" || job.screen_020 === "Failed" ? `Screen: 020 - MI & Lasso: ${job.screen_020}` : "Screen : N/A as m=0"}
                     </span>
                     <span className="w-fit rounded border border-slate-700 bg-slate-950 px-2 py-0.5 text-slate-400">
                       {job.fresh_discovery ? "fresh (seed: null)" : "branched"} · lockbox &lt; {job.lockbox_date} · exit: {job.exit_code ?? "—"}
