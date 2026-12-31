@@ -1,7 +1,7 @@
 {
   "lockbox_date": "2026-01-01",
   "total_sets": 5,
-  "total_iterations": 10,
+  "total_iterations": 12,
   "sets": [
     {
       "set": "Set 1 - Rates / Duration Control",
@@ -17,24 +17,24 @@
     },
     {
       "set": "Set 2 - Session Geometry",
-      "iterations_total": 2,
+      "iterations_total": 3,
       "outcome_counts": {
-        "PROCEED_OR_STRUCTURE": 2
+        "PROCEED_OR_STRUCTURE": 3
       },
       "latest_status": "PROCEED_OR_STRUCTURE",
-      "latest_target": "QQQ",
-      "latest_mode": "next_day_abs_ret",
+      "latest_target": "IWM",
+      "latest_mode": "overnight_vs_intraday",
       "latest_exit_code": 0
     },
     {
       "set": "Set 3 - Macro Vol, Credit & Curve",
-      "iterations_total": 2,
+      "iterations_total": 3,
       "outcome_counts": {
-        "PROCEED_OR_STRUCTURE": 2
+        "PROCEED_OR_STRUCTURE": 3
       },
       "latest_status": "PROCEED_OR_STRUCTURE",
-      "latest_target": "QQQ",
-      "latest_mode": "overnight_vs_intraday",
+      "latest_target": "TLT",
+      "latest_mode": "hmm_entropy_regime",
       "latest_exit_code": 0
     },
     {
