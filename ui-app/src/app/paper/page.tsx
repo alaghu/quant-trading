@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PaperRunnerPanel } from "@/components/PaperRunnerPanel";
+import { getReadOnlyPaperPositions } from "@/lib/paper-positions";
 import { RegimeTimingCard } from "@/components/RegimeTimingCard";
 import { getPaperMonitorTelemetry, getPaperRunnerSnapshot } from "@/lib/paper-store";
 
@@ -26,9 +27,10 @@ function getTodayEtIso(now = new Date()): string {
   }).format(now);
 }
 
-export default function PaperMonitorPage() {
+export default async function PaperMonitorPage() {
   const snapshot = getPaperRunnerSnapshot({ tailLimit: 50 });
   const telemetry = getPaperMonitorTelemetry(snapshot.paper_dir);
+  const positions = await getReadOnlyPaperPositions();
 
   return (
     <main className="mx-auto max-w-7xl space-y-6 p-6 text-slate-100">
@@ -95,6 +97,67 @@ export default function PaperMonitorPage() {
       </section>
 
       <PaperRunnerPanel namespaces={snapshot.namespaces} />
+
+      <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-100">Open Positions (Read-Only)</h2>
+            <p className="text-xs text-slate-400">
+              Broker snapshot cross-checked against local state.json · No order actions
+            </p>
+          </div>
+          <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-300">
+            {positions.degraded ? "DEGRADED / CACHE" : "ALPACA-RO"}
+          </span>
+        </div>
+        {positions.note && (
+          <p className="font-mono text-[11px] text-amber-300">{positions.note}</p>
+        )}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left font-mono text-xs">
+            <thead className="border-b border-slate-800 text-slate-400">
+              <tr>
+                <th className="py-2 pr-3">Account</th>
+                <th className="py-2 pr-3">Symbol</th>
+                <th className="py-2 pr-3">Qty</th>
+                <th className="py-2 pr-3">Avg</th>
+                <th className="py-2 pr-3">Mark</th>
+                <th className="py-2 pr-3">Mkt Val</th>
+                <th className="py-2 pr-3">Unrealized P&amp;L</th>
+                <th className="py-2">State Sync</th>
+              </tr>
+            </thead>
+            <tbody>
+              {positions.rows.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="py-2 text-slate-400">No open positions</td>
+                </tr>
+              ) : (
+                positions.rows.map((r) => (
+                  <tr key={`${r.accountId}-${r.symbol}`} className="border-b border-slate-800/60">
+                    <td className="py-1.5 pr-3 text-slate-300">{r.accountId}</td>
+                    <td className="py-1.5 pr-3 text-sky-300">{r.symbol}</td>
+                    <td className="py-1.5 pr-3">{r.source === "alpaca-ro" ? r.qty : "—"}</td>
+                    <td className="py-1.5 pr-3">{r.source === "alpaca-ro" ? r.avgEntry.toFixed(2) : "—"}</td>
+                    <td className="py-1.5 pr-3">{r.source === "alpaca-ro" ? r.currentPrice.toFixed(2) : "—"}</td>
+                    <td className="py-1.5 pr-3">{r.source === "alpaca-ro" ? `${r.marketValue.toFixed(2)}` : "—"}</td>
+                    <td className={`py-1.5 pr-3 ${r.unrealizedPl >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
+                      {r.source === "alpaca-ro"
+                        ? `${r.unrealizedPl >= 0 ? "+" : ""}${r.unrealizedPl.toFixed(2)} (${r.unrealizedPlPc.toFixed(2)}%)`
+                        : "—"}
+                    </td>
+                    <td className="py-1.5">
+                      <span className={`rounded px-1.5 py-0.5 text-[10px] ${r.syncStatus === "SYNCED" ? "bg-emerald-500/20 text-emerald-200" : "bg-amber-500/20 text-amber-200"}`}>
+                        {r.syncStatus}
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       <RegimeTimingCard
         data={{

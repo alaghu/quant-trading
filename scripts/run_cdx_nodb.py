@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+import argparse
+import datetime as dt
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+LINEAGE_PATH = REPO_ROOT / "data" / "cdx_no_db_runs.jsonl"
+REJECTED_PATH = REPO_ROOT / "data" / "rejected_registry.json"
+
+
+def parse_scan_output(text: str) -> dict:
+    gates = []
+    for line in text.splitlines():
+        if line.startswith("Gate:"):
+            tier = re.search(r"gate_tier=([A-Z_]+)", line)
+            m_val = re.search(r"\bm=(\d+)", line)
+            bh = re.search(r"bh_pass=([0-9]+(?:/[0-9]+)?|None|N/A)", line)
+            dec = re.search(r"decision=([^|]+)", line)
+            gates.append(
+                {
+                    "gate_tier": tier.group(1) if tier else None,
+                    "m": int(m_val.group(1)) if m_val else None,
+                    "bh_pass": bh.group(1) if bh else None,
+                    "decision": dec.group(1).strip() if dec else None,
+                }
+            )
+    return {"gates": gates, "final_gate": gates[-1] if gates else None}
+
+
+def should_auto_reject(exit_code: int, final_gate: dict | None, role: str | None) -> tuple[bool, str]:
+    if exit_code != 0:
+        return False, "ERROR_ENV"
+    if role == "control_anchor":
+        return True, "CONTROL_ANCHOR"
+    if not final_gate:
+        return False, "UNKNOWN_NO_GATE"
+
+    decision = (final_gate.get("decision") or "").lower()
+    bh_pass = final_gate.get("bh_pass") or ""
+    if "reject" in decision:
+        return True, "REJECTED"
+    if bh_pass == "0" or bh_pass.startswith("0/"):
+        return True, "REJECTED"
+    return False, "PROCEED_OR_STRUCTURE"
+
+
+def upsert_rejected(entry: dict) -> bool:
+    if REJECTED_PATH.exists():
+        raw = json.loads(REJECTED_PATH.read_text(encoding="utf-8"))
+    else:
+        raw = {"entries": []}
+
+    entries = raw["entries"] if isinstance(raw, dict) and isinstance(raw.get("entries"), list) else None
+    if entries is None:
+        return False
+
+    key = (entry["pod"], entry["clock"], entry["target"], entry["mode"], entry["pit_rule"])
+    for existing in entries:
+        if not isinstance(existing, dict):
+            continue
+        ekey = (
+            existing.get("pod"),
+            existing.get("clock"),
+            existing.get("target"),
+            existing.get("mode"),
+            existing.get("pit_rule"),
+        )
+        if ekey == key:
+            return False
+
+    entries.append(entry)
+    REJECTED_PATH.write_text(json.dumps(raw, indent=2) + "\n", encoding="utf-8")
+    return True
+
+
+
+def rebuild_discovery_tracker(lockbox_date: str = "2026-01-01") -> Path:
+    from collections import Counter, defaultdict
+
+    out_path = REPO_ROOT / "data" / "discovery_set_tracker.json"
+    rows = (
+        [json.loads(line) for line in LINEAGE_PATH.read_text(encoding="utf-8").splitlines() if line.strip()]
+        if LINEAGE_PATH.exists()
+        else []
+    )
+    by_set = defaultdict(list)
+    for row in rows:
+        by_set[row.get("set", "UNKNOWN")].append(row)
+
+    tracker = {
+        "lockbox_date": lockbox_date,
+        "total_sets": len(by_set),
+        "total_iterations": len(rows),
+        "sets": [],
+    }
+    for set_name in sorted(by_set):
+        runs = by_set[set_name]
+        counts = Counter(r.get("status", "UNKNOWN") for r in runs)
+        last = runs[-1]
+        tracker["sets"].append(
+            {
+                "set": set_name,
+                "iterations_total": len(runs),
+                "outcome_counts": dict(counts),
+                "latest_status": last.get("status"),
+                "latest_target": last.get("target"),
+                "latest_mode": last.get("mode"),
+                "latest_exit_code": last.get("exit_code"),
+            }
+        )
+
+    out_path.write_text(json.dumps(tracker, indent=2) + "\n", encoding="utf-8")
+    return out_path
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--set", required=True, dest="set_label")
+    ap.add_argument("--pod", default="macro_etf_1d")
+    ap.add_argument("--clock", default="1d")
+    ap.add_argument("--pit-rule", default="close_aligned_eod")
+    ap.add_argument("--target", required=True)
+    ap.add_argument("--mode", required=True)
+    ap.add_argument("--lockbox-date", default="2026-01-01")
+    ap.add_argument("--role", choices=["control_anchor"], default=None)
+    ap.add_argument("--revisit-condition", default="Only revisit under a distinct pod, clock, or PIT data source.")
+    args = ap.parse_args()
+
+    cmd = [
+        sys.executable,
+        str(REPO_ROOT / "scripts" / "pattern_scan.py"),
+        "--target",
+        args.target,
+        "--mode",
+        args.mode,
+        "--lockbox-date",
+        args.lockbox_date,
+        "--no-db",
+    ]
+    proc = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True)
+    sys.stdout.write(proc.stdout)
+    if proc.stderr:
+        sys.stderr.write(proc.stderr)
+
+    parsed = parse_scan_output(proc.stdout)
+    auto_log, status = should_auto_reject(proc.returncode, parsed["final_gate"], args.role)
+    now_utc = dt.datetime.now(dt.timezone.utc).isoformat()
+
+    record = {
+        "run_ts_utc": now_utc,
+        "set": args.set_label,
+        "pod": args.pod,
+        "clock": args.clock,
+        "pit_rule": args.pit_rule,
+        "target": args.target,
+        "mode": args.mode,
+        "lockbox_date": args.lockbox_date,
+        "exit_code": proc.returncode,
+        "status": status,
+        "final_gate": parsed["final_gate"],
+    }
+    LINEAGE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with LINEAGE_PATH.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(record) + "\n")
+
+    if auto_log:
+        tuple_id = f"{args.pod}_{args.clock}_{args.target}_{args.mode}".lower()
+        rej = {
+            "tuple_id": tuple_id,
+            "set": args.set_label,
+            "pod": args.pod,
+            "clock": args.clock,
+            "target": args.target,
+            "mode": args.mode,
+            "pit_rule": args.pit_rule,
+            "is_window": f"2024-01-02..2025-12-31",
+            "lockbox_date": args.lockbox_date,
+            "role": "control_anchor" if status == "CONTROL_ANCHOR" else "rejected_run",
+            "outcome": status,
+            "failure_axis": "CONTROL_ANCHOR" if status == "CONTROL_ANCHOR" else "BH_OR_GATE_REJECTED",
+            "final_gate": parsed["final_gate"],
+            "revisit_condition": args.revisit_condition,
+            "recorded_ts_utc": now_utc,
+        }
+        wrote = upsert_rejected(rej)
+        print(f"[AUTO-REGISTRY] status={status} | rejected_registry_updated={wrote} | tuple_id={tuple_id}")
+    else:
+        print(f"[AUTO-REGISTRY] status={status} | skipped rejected_registry.json (lineage logged to {LINEAGE_PATH.name})")
+
+    tracker_path = rebuild_discovery_tracker(args.lockbox_date)
+    print(f"[TRACKER] updated {tracker_path.name}")
+    return proc.returncode
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
