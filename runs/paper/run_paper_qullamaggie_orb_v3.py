@@ -80,6 +80,12 @@ def load_trade_state() -> dict:
     return json.loads(STATE_FILE.read_text()) if STATE_FILE.exists() else {}
 
 
+def _client_order_id(sym: str, date_str: str, leg: str) -> str:
+    clean_sym = "".join(ch for ch in sym.upper() if ch.isalnum())[:12]
+    clean_date = date_str.replace("-", "")
+    return f"orbv3_{clean_sym}_{clean_date}_{leg}"[:48]
+
+
 def save_trade_state(state: dict) -> None:
     event_log.save_state(state)
 
@@ -506,15 +512,14 @@ async def run_session(dry_run: bool = False) -> None:
                         )
                         rem_qty = int(tr["qty"]) - half_qty
                         if rem_qty >= 1:
-                            trading_client.submit_order(
-                                StopOrderRequest(
-                                    symbol=sym,
-                                    qty=rem_qty,
-                                    side=OrderSide.SELL,
-                                    stop_price=round(float(tr["entry_price"]), 2),
-                                    time_in_force=TimeInForce.GTC,
+                            try:
+                                rem_stop_order = trading_client.submit_order(
+                                    StopOrderRequest(symbol=sym, qty=rem_qty, side=OrderSide.SELL, stop_price=float(tr.get("stop_price", entry_price)), time_in_force=TimeInForce.GTC)
                                 )
-                            )
+                                tr["stop_order_id"] = str(getattr(rem_stop_order, "id", "") or tr.get("stop_order_id", ""))
+                            except Exception as exc:
+                                print(f"[{ts_et:%H:%M}] [REM_STOP_FAIL] {sym} rem_qty={rem_qty} err={exc!r}", flush=True)
+                                event_log.log_event({"event_type": "REM_STOP_FAILED", "symbol": sym, "rem_qty": int(rem_qty), "error": repr(exc)})
                         tr["partial_taken"] = True
                         tr["qty"] = rem_qty
                         tr["stop_price"] = round(float(tr["entry_price"]), 2)
@@ -616,23 +621,33 @@ async def run_session(dry_run: bool = False) -> None:
             return
 
         try:
+            if qty < 2 or stop_price <= 0 or stop_price >= entry_est:
+                print(f"[{ts_et:%H:%M}] [SKIP_ENTRY] {sym} invalid risk geometry: qty={qty}, entry_est={entry_est}, stop_price={stop_price}", flush=True)
+                return
             order = trading_client.submit_order(
-                MarketOrderRequest(
-                    symbol=sym,
-                    qty=qty,
-                    side=OrderSide.BUY,
-                    time_in_force=TimeInForce.DAY,
-                )
+                MarketOrderRequest(symbol=sym, qty=qty, side=OrderSide.BUY, time_in_force=TimeInForce.DAY, client_order_id=_client_order_id(sym, str(ts_et.date()), "buy"))
             )
-            trading_client.submit_order(
-                StopOrderRequest(
-                    symbol=sym,
-                    qty=qty,
-                    side=OrderSide.SELL,
-                    stop_price=stop_price,
-                    time_in_force=TimeInForce.GTC,
+            entry_order_id = str(getattr(order, "id", "") or "")
+            stop_order_id = None
+            try:
+                stop_order = trading_client.submit_order(
+                    StopOrderRequest(symbol=sym, qty=qty, side=OrderSide.SELL, stop_price=stop_price, time_in_force=TimeInForce.GTC, client_order_id=_client_order_id(sym, str(ts_et.date()), "stop"))
                 )
-            )
+                stop_order_id = str(getattr(stop_order, "id", "") or "")
+            except Exception as exc:
+                print(f"[{ts_et:%H:%M}] [STOP_FAIL] {sym} entry_id={entry_order_id} stop_price={stop_price} err={exc!r} -> attempting protective close", flush=True)
+                try:
+                    trading_client.close_position(sym)
+                except Exception as close_exc:
+                    print(f"[{ts_et:%H:%M}] [CLOSE_FAIL] {sym} manual intervention required: {close_exc!r}", flush=True)
+                event_log.log_event({
+                    "event_type": "ENTRY_STOP_FAILED",
+                    "symbol": sym,
+                    "entry_order_id": entry_order_id,
+                    "stop_price": float(stop_price),
+                    "error": repr(exc),
+                })
+                return
             target_3r = round(entry_est + CFG.partial_take_profit_r * risk_per_share, 2)
             active_trades[sym] = {
                 "entry_date": ts_et.date().isoformat(),

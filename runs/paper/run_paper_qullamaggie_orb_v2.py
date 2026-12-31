@@ -139,6 +139,27 @@ def build_daily_context(
     return qqq_bull, watchlist, prior_9_closes
 
 
+def _client_order_id(sym: str, date_str: str, leg: str) -> str:
+    clean_sym = "".join(ch for ch in sym.upper() if ch.isalnum())[:12]
+    clean_date = date_str.replace("-", "")
+    return f"orbv2_{clean_sym}_{clean_date}_{leg}"[:48]
+
+
+def _find_open_stop_order_id(trading_client: TradingClient, sym: str) -> str | None:
+    try:
+        orders = trading_client.get_orders(
+            GetOrdersRequest(status=QueryOrderStatus.OPEN, symbols=[sym])
+        )
+        for o in orders:
+            side = str(getattr(o, "side", "")).lower()
+            order_type = str(getattr(o, "type", "") or getattr(o, "order_type", "")).lower()
+            if "sell" in side and "stop" in order_type:
+                return str(getattr(o, "id", "") or "")
+    except Exception:
+        return None
+    return None
+
+
 def cancel_symbol_open_orders(trading_client: TradingClient, sym: str) -> None:
     open_orders = trading_client.get_orders(
         GetOrdersRequest(status=QueryOrderStatus.OPEN, symbols=[sym])
@@ -226,6 +247,12 @@ async def market_close_watchdog(stream, trading_client, hist_client, active_trad
                         cancel_symbol_open_orders(trading_client, held_sym)
                         trading_client.close_position(held_sym)
                         active_trades.pop(held_sym, None)
+                        save_trade_state(active_trades)
+                        for sym, meta in active_trades.items():
+                            if not meta.get("stop_order_id"):
+                                existing_stop = _find_open_stop_order_id(trading_client, sym)
+                                if existing_stop:
+                                    meta["stop_order_id"] = existing_stop
                         save_trade_state(active_trades)
                         print(f"[{now_et:%H:%M}] [WATCHDOG EOD SMA10 EXIT] Closed {held_sym} @ {curr_px:.2f} < {sma10_today:.2f}", flush=True)
                         event_log.log_event({"event_type": "SMA10_EXIT", "source": "watchdog", "symbol": held_sym, "side": "SELL", "price": float(curr_px), "sma10": float(sma10_today)})
@@ -379,12 +406,35 @@ def main():
             if qty < 2:
                 return
 
-            trading_client.submit_order(
-                MarketOrderRequest(symbol=sym, qty=qty, side=OrderSide.BUY, time_in_force=TimeInForce.DAY)
+            if qty < 2 or stop_px <= 0 or stop_px >= entry_est:
+                print(f"[{ts_et:%H:%M}] [SKIP_ENTRY] {sym} invalid risk geometry: qty={qty}, entry_est={entry_est}, stop_px={stop_px}", flush=True)
+                return
+
+            entry_order = trading_client.submit_order(
+                MarketOrderRequest(symbol=sym, qty=qty, side=OrderSide.BUY, time_in_force=TimeInForce.DAY, client_order_id=_client_order_id(sym, str(ts_et.date()), "buy"))
             )
-            trading_client.submit_order(
-                StopOrderRequest(symbol=sym, qty=qty, side=OrderSide.SELL, stop_price=stop_px, time_in_force=TimeInForce.GTC)
-            )
+            entry_order_id = str(getattr(entry_order, "id", "") or "")
+            stop_order_id = None
+            try:
+                stop_order = trading_client.submit_order(
+                    StopOrderRequest(symbol=sym, qty=qty, side=OrderSide.SELL, stop_price=stop_px, time_in_force=TimeInForce.GTC, client_order_id=_client_order_id(sym, str(ts_et.date()), "stop"))
+                )
+                stop_order_id = str(getattr(stop_order, "id", "") or "")
+            except Exception as exc:
+                print(f"[{ts_et:%H:%M}] [STOP_FAIL] {sym} entry_id={entry_order_id} stop_px={stop_px} err={exc!r} -> attempting protective close", flush=True)
+                try:
+                    trading_client.close_position(sym)
+                except Exception as close_exc:
+                    print(f"[{ts_et:%H:%M}] [CLOSE_FAIL] {sym} manual intervention required: {close_exc!r}", flush=True)
+                event_log.log_event({
+                    "event_type": "ENTRY_STOP_FAILED",
+                    "symbol": sym,
+                    "entry_order_id": entry_order_id,
+                    "stop_price": float(stop_px),
+                    "error": repr(exc),
+                })
+                return
+
             active_trades[sym] = {
                 "entry_price": entry_est,
                 "stop_price": stop_px,
@@ -392,6 +442,8 @@ def main():
                 "qty": qty,
                 "scaled_out": False,
                 "entry_date": str(ts_et.date()),
+                "entry_order_id": entry_order_id,
+                "stop_order_id": stop_order_id,
             }
             save_trade_state(active_trades)
             print(f"[{ts_et:%H:%M}] [ENTRY] BUY {qty} {sym} @ ~{entry_est:.2f} | Stop={stop_px:.2f} | Notional=${qty*entry_est:.2f}", flush=True)
