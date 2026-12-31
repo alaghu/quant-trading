@@ -1,0 +1,14 @@
+{
+  "pod_id": "breadth_10d",
+  "source_path": "data/us_equities_1d.parquet",
+  "sha256": "dfdb2ccffa9d2f1995ab0c494377ac67b6c940ccf1643a18af25c337f62ec3ef",
+  "row_count": 3158205,
+  "row_count_is": 3158205,
+  "min_date": "2024-01-02",
+  "max_date": "2025-12-31",
+  "max_date_is": "2025-12-31",
+  "lockbox_date": "2026-01-01",
+  "cohort_scope": "universe",
+  "status": "PASS",
+  "verified_ts_utc": "2026-12-31T20:16:59.901834+00:00"
+}

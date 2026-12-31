@@ -2,15 +2,13 @@
   "pod_id": "carry_curve_1d",
   "source_path": "data/macro_universe_1d.parquet",
   "sha256": "104c2ebae48139c1babc6ba83e21498ee125ba113251ceed0811fb24d7ce410b",
+  "row_count": 11946,
   "row_count_is": 11946,
-  "min_date_is": "2023-11-01",
+  "min_date": "2023-11-01",
+  "max_date": "2025-12-31",
   "max_date_is": "2025-12-31",
   "lockbox_date": "2026-01-01",
-  "lockbox_enforced": true,
-  "pit_rule": "close_aligned_eod",
   "cohort_scope": "full_universe",
   "status": "PASS",
-  "verified_ts_utc": "2026-12-31T20:07:31.680720+00:00",
-  "max_date": "2025-12-31",
-  "row_count": 11946
+  "verified_ts_utc": "2026-12-31T20:16:59.127308+00:00"
 }

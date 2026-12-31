@@ -1,0 +1,14 @@
+{
+  "pod_id": "qullamaggie_5m",
+  "source_path": "data/qullamaggie_5m.parquet",
+  "sha256": "90bfba2e3c56bea5c7bad771b47ae1615d3127b367f573c11e4afda145eaf6fc",
+  "row_count": 2850691,
+  "row_count_is": 2850691,
+  "min_date": "2024-04-04",
+  "max_date": "2025-12-31",
+  "max_date_is": "2025-12-31",
+  "lockbox_date": "2026-01-01",
+  "cohort_scope": "qullamaggie_5m_filtered",
+  "status": "PASS",
+  "verified_ts_utc": "2026-12-31T20:16:59.582444+00:00"
+}
