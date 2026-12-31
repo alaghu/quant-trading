@@ -89,7 +89,8 @@
         "hard_twin_corr": 0.85,
         "freshness_bonus": 2.5
       },
-      "enabled": false
+      "enabled": true,
+      "source_path": "data/fred_pit_macro_1d.parquet"
     },
     {
       "pod_id": "sec_edgar_8k_form4",
