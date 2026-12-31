@@ -1,18 +1,18 @@
 {
   "lockbox_date": "2026-01-01",
   "total_sets": 5,
-  "total_iterations": 13,
+  "total_iterations": 14,
   "sets": [
     {
       "set": "Set 1 - Rates / Duration Control",
-      "iterations_total": 2,
+      "iterations_total": 3,
       "outcome_counts": {
         "CONTROL_ANCHOR": 1,
-        "PROCEED_OR_STRUCTURE": 1
+        "PROCEED_OR_STRUCTURE": 2
       },
       "latest_status": "PROCEED_OR_STRUCTURE",
-      "latest_target": "TLT",
-      "latest_mode": "hmm_entropy_regime",
+      "latest_target": "GLD",
+      "latest_mode": "next_day_abs_ret",
       "latest_exit_code": 0
     },
     {
