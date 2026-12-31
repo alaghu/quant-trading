@@ -1,7 +1,7 @@
 {
   "lockbox_date": "2026-01-01",
-  "total_sets": 6,
-  "total_iterations": 16,
+  "total_sets": 7,
+  "total_iterations": 17,
   "sets": [
     {
       "set": "Set 1 - Rates / Duration Control",
@@ -59,6 +59,17 @@
       "latest_status": "PROCEED_OR_STRUCTURE",
       "latest_target": "IWM",
       "latest_mode": "next_day_abs_ret",
+      "latest_exit_code": 0
+    },
+    {
+      "set": "Set 6 - Intraday Microstructure",
+      "iterations_total": 1,
+      "outcome_counts": {
+        "PROCEED_OR_STRUCTURE": 1
+      },
+      "latest_status": "PROCEED_OR_STRUCTURE",
+      "latest_target": "EQ_5M",
+      "latest_mode": "overnight_vs_intraday",
       "latest_exit_code": 0
     },
     {
