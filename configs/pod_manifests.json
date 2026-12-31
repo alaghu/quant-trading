@@ -46,7 +46,7 @@
       "frontier_policy": {
         "cooldown_days": 3,
         "max_m_screen": 16,
-        "twin_corr_flag": 0.70,
+        "twin_corr_flag": 0.7,
         "hard_twin_corr": 0.85,
         "freshness_bonus": 1.0
       },
@@ -58,7 +58,13 @@
       "clock": "1d_lagged",
       "cohort_scope": "external_pit",
       "source_adapter": "fred_api",
-      "series": ["VIXCLS", "VXVCLS", "T10Y2Y", "BAMLH0A0HYM2", "DFF"],
+      "series": [
+        "VIXCLS",
+        "VXVCLS",
+        "T10Y2Y",
+        "BAMLH0A0HYM2",
+        "DFF"
+      ],
       "pit_rule": "realtime_vintage_release_lag",
       "window": {
         "is_start": "2024-01-02",
@@ -79,7 +85,7 @@
       "frontier_policy": {
         "cooldown_days": 7,
         "max_m_screen": 4,
-        "twin_corr_flag": 0.70,
+        "twin_corr_flag": 0.7,
         "hard_twin_corr": 0.85,
         "freshness_bonus": 2.5
       },
@@ -91,7 +97,10 @@
       "clock": "event_ts",
       "cohort_scope": "catalyst_cohort",
       "source_adapter": "edgartools",
-      "forms": ["8-K:2.02", "4"],
+      "forms": [
+        "8-K:2.02",
+        "4"
+      ],
       "pit_rule": "sec_acceptance_datetime_cutoff",
       "window": {
         "is_start": "2024-01-02",
@@ -112,7 +121,58 @@
       "frontier_policy": {
         "cooldown_days": 5,
         "max_m_screen": 4,
-        "twin_corr_flag": 0.70,
+        "twin_corr_flag": 0.7,
+        "hard_twin_corr": 0.85,
+        "freshness_bonus": 2.5
+      },
+      "enabled": false
+    },
+    {
+      "pod_id": "carry_curve_1d",
+      "asset_class": "cross_asset_carry_curve",
+      "clock": "1d",
+      "cohort_scope": "full_universe",
+      "source_adapter": "local_parquet_derived",
+      "source_path": "data/macro_universe_1d.parquet",
+      "pairs": [
+        [
+          "IEF",
+          "TLT"
+        ],
+        [
+          "USO",
+          "GLD"
+        ],
+        [
+          "FXE",
+          "UUP"
+        ],
+        [
+          "FXY",
+          "UUP"
+        ]
+      ],
+      "pit_rule": "close_aligned_eod",
+      "window": {
+        "is_start": "2024-01-02",
+        "is_end": "2025-12-31",
+        "lockbox_date": "2026-01-01"
+      },
+      "gates": {
+        "receipt_required": true,
+        "receipt_path": "data/ingest_receipts/carry_curve_1d.receipt.json",
+        "lockbox_enforced": true,
+        "min_rows": 250
+      },
+      "cdx_eligibility": {
+        "structure_010": true,
+        "structure_020": true,
+        "screen_010": true
+      },
+      "frontier_policy": {
+        "cooldown_days": 5,
+        "max_m_screen": 4,
+        "twin_corr_flag": 0.7,
         "hard_twin_corr": 0.85,
         "freshness_bonus": 2.5
       },
