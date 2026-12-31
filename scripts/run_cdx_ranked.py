@@ -26,6 +26,8 @@ class Candidate:
 
 
 SEED_CANDIDATES: list[Candidate] = [
+    Candidate("Set 6 - Intraday Microstructure", "qullamaggie_5m", "5m", "session_bar_close", "EQ_5M", "overnight_vs_intraday", "STRUCTURE", True, 2.5),
+    Candidate("Set 10 - Breadth & Internal Structure", "breadth_10d", "1d", "close_aligned_eod", "BREADTH_10D", "next_day_abs_ret", "STRUCTURE", True, 2.5),
     Candidate("Set 8 - Cross-Asset Carry & Curve Roll", "carry_curve_1d", "1d", "close_aligned_eod", "IEF", "next_day_abs_ret", "SCREEN", True, 2.5),
     Candidate("Set 2 - Session Geometry", "macro_etf_1d", "1d", "close_aligned_eod", "IWM", "overnight_vs_intraday", "STRUCTURE", True),
     Candidate("Set 3 - Macro Vol, Credit & Curve", "macro_etf_1d", "1d", "close_aligned_eod", "TLT", "hmm_entropy_regime", "STRUCTURE", True),
