@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from datetime import date
 from pathlib import Path
 
@@ -14,9 +15,13 @@ IS_START = date(2024, 1, 2)
 LOCKBOX_DATE = date(2026, 1, 1)  # Strictly excluded: date < LOCKBOX_DATE
 
 
-def load_macro_is(lockbox_date: date = LOCKBOX_DATE) -> pl.DataFrame:
-    cols = pl.scan_parquet(MACRO_PATH).collect_schema().names()
-    df = pl.read_parquet(MACRO_PATH)
+def load_macro_is(lockbox_date: date = LOCKBOX_DATE, source_path: Path | None = None) -> pl.DataFrame:
+    env_path = os.environ.get("CDX_SOURCE_PATH")
+    target_path = source_path or (Path(env_path) if env_path else MACRO_PATH)
+    if not target_path.exists():
+        target_path = MACRO_PATH
+    cols = pl.scan_parquet(target_path).collect_schema().names()
+    df = pl.read_parquet(target_path)
     if "date" not in cols:
         df = df.with_columns(pl.col("timestamp").dt.date().alias("date"))
     df = (
