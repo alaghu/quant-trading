@@ -1,7 +1,7 @@
 {
   "lockbox_date": "2026-01-01",
-  "total_sets": 7,
-  "total_iterations": 17,
+  "total_sets": 8,
+  "total_iterations": 19,
   "sets": [
     {
       "set": "Set 1 - Rates / Duration Control",
@@ -14,6 +14,17 @@
       "latest_target": "GLD",
       "latest_mode": "next_day_abs_ret",
       "latest_exit_code": 0
+    },
+    {
+      "set": "Set 10 - Breadth & Internal Structure",
+      "iterations_total": 1,
+      "outcome_counts": {
+        "ERROR_ENV": 1
+      },
+      "latest_status": "ERROR_ENV",
+      "latest_target": "BREADTH_10D",
+      "latest_mode": "next_day_abs_ret",
+      "latest_exit_code": 1
     },
     {
       "set": "Set 2 - Session Geometry",
@@ -63,9 +74,9 @@
     },
     {
       "set": "Set 6 - Intraday Microstructure",
-      "iterations_total": 1,
+      "iterations_total": 2,
       "outcome_counts": {
-        "PROCEED_OR_STRUCTURE": 1
+        "PROCEED_OR_STRUCTURE": 2
       },
       "latest_status": "PROCEED_OR_STRUCTURE",
       "latest_target": "EQ_5M",
