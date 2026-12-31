@@ -35,7 +35,10 @@ def run_structure_010(macro_is: pl.DataFrame, req: DiscoveryRequest) -> CheckRes
     breadth = compute_breadth_is(req.is_start, req.lockbox_date)
     panel = ret_panel.join(breadth, on="date", how="inner").sort("date") if breadth is not None else ret_panel
     features = [c for c in panel.columns if c != "date"]
-    X = StandardScaler().fit_transform(panel.select(features).to_numpy().astype(float))
+    arr = panel.select(features).to_numpy().astype(float)
+    if arr.shape[0] == 0 or arr.shape[1] == 0:
+        raise ValueError(f"structure_010 empty panel for target={req.target} mode={req.mode}: shape={arr.shape}")
+    X = StandardScaler().fit_transform(arr)
     T, N = X.shape
 
     _, S, _ = np.linalg.svd(X, full_matrices=False)

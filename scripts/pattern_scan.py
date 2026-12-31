@@ -11,6 +11,7 @@ Usage:
 """
 
 from __future__ import annotations
+import os
 
 import json
 import sys
@@ -155,16 +156,21 @@ DEFAULT_PEERS = ["TLT", "HYG", "UUP", "GLD", "USO", "IWM", "SMH"]
 
 
 def load_macro_is() -> pl.DataFrame:
-    """Load macro_universe_1d.parquet strictly before 2026-01-01."""
-    cols = pl.scan_parquet(MACRO_PATH).collect_schema().names()
-    df = pl.read_parquet(MACRO_PATH)
-    if "date" not in cols:
+    """Load macro panel strictly before 2026-01-01, honoring CDX_SOURCE_PATH."""
+    env_path = os.environ.get("CDX_SOURCE_PATH", "").strip()
+    target = Path(env_path) if env_path and Path(env_path).exists() else MACRO_PATH
+    cols = pl.scan_parquet(target).collect_schema().names()
+    df = pl.read_parquet(target)
+    if "date" not in cols and "timestamp" in cols:
         df = df.with_columns(pl.col("timestamp").dt.date().alias("date"))
+    elif "date" in cols:
+        df = df.with_columns(pl.col("date").cast(pl.Date))
+    sort_cols = ["symbol", "date"] if "symbol" in df.columns else ["date"]
     df = (
         df.with_columns(pl.col("date").cast(pl.Date))
         .filter(pl.col("date") < LOCKBOX_DATE)
-        .sort(["symbol", "date"])
-        .unique(subset=["symbol", "date"], keep="last")
+        .sort(sort_cols)
+        .unique(subset=sort_cols, keep="last")
     )
     assert df.filter(pl.col("date") >= LOCKBOX_DATE).height == 0, "Lockbox breach in macro_universe_1d!"
     return df

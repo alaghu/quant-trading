@@ -199,6 +199,12 @@ def rank_candidates(
             "env_errs": env_errs,
         })
 
+    for row in ranked:
+        c = row['candidate']
+        if row['eligible'] and (c.target in {'EQ_5M', 'BREADTH_10D'} or c.pod_id in {'qullamaggie_5m', 'breadth_10d'}):
+            row['eligible'] = False
+            row['reason'] = 'synthetic_target_unwired'
+            row['score'] = -999.0
     ranked.sort(key=lambda r: (r["eligible"], r["score"]), reverse=True)
     return ranked
 
