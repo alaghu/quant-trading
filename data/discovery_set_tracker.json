@@ -1,0 +1,65 @@
+{
+  "lockbox_date": "2026-01-01",
+  "total_sets": 5,
+  "total_iterations": 10,
+  "sets": [
+    {
+      "set": "Set 1 - Rates / Duration Control",
+      "iterations_total": 2,
+      "outcome_counts": {
+        "CONTROL_ANCHOR": 1,
+        "PROCEED_OR_STRUCTURE": 1
+      },
+      "latest_status": "PROCEED_OR_STRUCTURE",
+      "latest_target": "TLT",
+      "latest_mode": "hmm_entropy_regime",
+      "latest_exit_code": 0
+    },
+    {
+      "set": "Set 2 - Session Geometry",
+      "iterations_total": 2,
+      "outcome_counts": {
+        "PROCEED_OR_STRUCTURE": 2
+      },
+      "latest_status": "PROCEED_OR_STRUCTURE",
+      "latest_target": "QQQ",
+      "latest_mode": "next_day_abs_ret",
+      "latest_exit_code": 0
+    },
+    {
+      "set": "Set 3 - Macro Vol, Credit & Curve",
+      "iterations_total": 2,
+      "outcome_counts": {
+        "PROCEED_OR_STRUCTURE": 2
+      },
+      "latest_status": "PROCEED_OR_STRUCTURE",
+      "latest_target": "QQQ",
+      "latest_mode": "overnight_vs_intraday",
+      "latest_exit_code": 0
+    },
+    {
+      "set": "Set 4 - Event & Filing Catalysts",
+      "iterations_total": 2,
+      "outcome_counts": {
+        "AUDIT_ONLY": 1,
+        "ERROR_ENV": 1
+      },
+      "latest_status": "ERROR_ENV",
+      "latest_target": "EQ_COHORT",
+      "latest_mode": "staircase_and_notebook_audit",
+      "latest_exit_code": 2
+    },
+    {
+      "set": "Set 5 - Cross-Venue / Microstructure",
+      "iterations_total": 2,
+      "outcome_counts": {
+        "REJECTED": 1,
+        "PROCEED_OR_STRUCTURE": 1
+      },
+      "latest_status": "PROCEED_OR_STRUCTURE",
+      "latest_target": "IWM",
+      "latest_mode": "next_day_abs_ret",
+      "latest_exit_code": 0
+    }
+  ]
+}

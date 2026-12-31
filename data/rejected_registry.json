@@ -6,7 +6,7 @@
     "lockbox_sealed_from": "2026-01-01"
   },
   "twin_policy": {
-    "abs_corr_flag_threshold": 0.70,
+    "abs_corr_flag_threshold": 0.7,
     "abs_corr_hard_twin_threshold": 0.85,
     "require_kappa_check": true,
     "blocking": false
@@ -47,6 +47,51 @@
       "failure_axis": "fdr_survival_failure",
       "summary": "0/10 BH-FDR passes (T=501; strongest raw UUP_mag p=0.01183, p_bh=0.11831).",
       "revisit_condition": "Condition on causal regime/entropy state (06_01) or higher-resolution pod."
+    },
+    {
+      "tuple_id": "set1_macro_etf_1d_tlt_next_day_abs_ret_control",
+      "set": "Set 1 - Rates / Duration Control",
+      "pod": "macro_etf_1d",
+      "clock": "1d",
+      "target": "TLT",
+      "mode": "next_day_abs_ret",
+      "pit_rule": "close_aligned_eod",
+      "is_window": "2024-01-02..2025-12-31",
+      "lockbox_date": "2026-01-01",
+      "role": "control_anchor",
+      "outcome": "NOISE_OR_TWIN_BH_FAIL",
+      "failure_axis": "NO_STAIRCASE_BH_FAIL",
+      "metrics": {
+        "T": 490,
+        "spearman_rho": 0.0560806026862088,
+        "p_raw_2sided": 0.21527073674579478,
+        "strict_monotonic": false,
+        "bh_pass": false,
+        "min_p_bh_adj_csv": 0.32972
+      },
+      "revisit_condition": "Only revisit under a distinct pod/clock (e.g., FRED PIT credit/curve series or intraday session slices)."
+    },
+    {
+      "tuple_id": "crypto_basket_12h_12h_btc_lead_lag_coint",
+      "set": "Set 5 - Cross-Venue / Microstructure",
+      "pod": "crypto_basket_12h",
+      "clock": "12h",
+      "target": "BTC",
+      "mode": "lead_lag_coint",
+      "pit_rule": "close_aligned_12h",
+      "is_window": "2024-01-02..2025-12-31",
+      "lockbox_date": "2026-01-01",
+      "role": "rejected_run",
+      "outcome": "REJECTED",
+      "failure_axis": "BH_OR_GATE_REJECTED",
+      "final_gate": {
+        "gate_tier": "STRATEGY",
+        "m": 1,
+        "bh_pass": "0/1",
+        "decision": "Rejected"
+      },
+      "revisit_condition": "Only revisit under a distinct pod, clock, or PIT data source.",
+      "recorded_ts_utc": "2026-12-31T18:46:40.673562+00:00"
     }
   ]
 }
