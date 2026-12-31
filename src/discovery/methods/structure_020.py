@@ -122,13 +122,27 @@ def _fit_causal_2state_hmm(obs: np.ndarray, n_iter: int = 25) -> dict[str, objec
 def run_structure_020(macro_is: pl.DataFrame, req: DiscoveryRequest) -> CheckResult:
     """Structure 020 (legacy 06_01): Causal forward-filtered 2-state HMM + ordinal permutation entropy (m=0)."""
     target = req.target.upper()
+    if {"symbol", "close"}.issubset(macro_is.columns):
+        df = (
+            macro_is.filter(pl.col("symbol") == target)
+            .sort("date")
+            .with_columns([
+                (pl.col("close") / pl.col("close").shift(1)).log().alias("log_ret"),
+            ])
+        )
+    else:
+        wide_map = {"VIXCLS": "vix_close", "VXVCLS": "vxv_close", "T10Y2Y": "curve_10y_2y", "BAMLH0A0HYM2": "hy_oas", "DFF": "fed_funds"}
+        col_name = wide_map.get(target, target.lower())
+        if col_name not in macro_is.columns:
+            col_name = next(c for c in macro_is.columns if c != "date")
+        df = (
+            macro_is.sort("date")
+            .with_columns([
+                (pl.col(col_name) / pl.col(col_name).shift(1)).log().alias("log_ret"),
+            ])
+        )
     df = (
-        macro_is.filter(pl.col("symbol") == target)
-        .sort("date")
-        .with_columns([
-            (pl.col("close") / pl.col("close").shift(1)).log().alias("log_ret"),
-        ])
-        .with_columns([
+        df.with_columns([
             pl.col("log_ret").rolling_std(window_size=20).alias("rv20"),
         ])
         .filter((pl.col("date") >= req.is_start) & (pl.col("date") < req.lockbox_date))

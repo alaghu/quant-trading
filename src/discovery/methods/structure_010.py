@@ -22,15 +22,22 @@ def default_next_01(override: str | None = None) -> str:
 
 def run_structure_010(macro_is: pl.DataFrame, req: DiscoveryRequest) -> CheckResult:
     """Structure 010 (legacy 01_01): SVD + Marchenko-Pastur + Ward clusters + FastICA (m = 0)."""
-    ret_panel = (
-        macro_is.sort(["symbol", "date"])
-        .with_columns(pl.col("close").log().diff().over("symbol").alias("log_ret"))
-        .filter((pl.col("date") >= req.is_start) & (pl.col("date") < req.lockbox_date))
-        .drop_nulls("log_ret")
-        .pivot(on="symbol", index="date", values="log_ret")
-        .drop_nulls()
-        .sort("date")
-    )
+    if {"symbol", "close"}.issubset(macro_is.columns):
+        ret_panel = (
+            macro_is.sort(["symbol", "date"])
+            .with_columns(pl.col("close").log().diff().over("symbol").alias("log_ret"))
+            .filter((pl.col("date") >= req.is_start) & (pl.col("date") < req.lockbox_date))
+            .drop_nulls("log_ret")
+            .pivot(on="symbol", index="date", values="log_ret")
+            .drop_nulls()
+            .sort("date")
+        )
+    else:
+        ret_panel = (
+            macro_is.filter((pl.col("date") >= req.is_start) & (pl.col("date") < req.lockbox_date))
+            .drop_nulls()
+            .sort("date")
+        )
 
     breadth = compute_breadth_is(req.is_start, req.lockbox_date)
     panel = ret_panel.join(breadth, on="date", how="inner").sort("date") if breadth is not None else ret_panel
