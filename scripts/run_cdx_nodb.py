@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 import argparse
-import datetime as dt
 import json
 import re
 import subprocess
@@ -173,7 +172,7 @@ def main() -> int:
 
     parsed = parse_scan_output(proc.stdout)
     auto_log, status = should_auto_reject(proc.returncode, parsed["final_gate"], args.role)
-    now_utc = dt.datetime.now(dt.timezone.utc).isoformat()
+    now_utc = datetime.now(timezone.utc).isoformat()
 
     record = {
         "run_ts_utc": now_utc,
