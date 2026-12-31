@@ -177,6 +177,152 @@
         "freshness_bonus": 2.5
       },
       "enabled": true
+    },
+    {
+      "pod_id": "qullamaggie_5m",
+      "asset_class": "intraday_microstructure",
+      "clock": "5m",
+      "cohort_scope": "qullamaggie_5m_filtered",
+      "source_adapter": "parquet_local",
+      "source_path": "data/qullamaggie_5m.parquet",
+      "pit_rule": "session_bar_close",
+      "window": {
+        "is_start": "2024-01-02",
+        "is_end": "2025-12-31",
+        "lockbox_date": "2026-01-01"
+      },
+      "gates": {
+        "receipt_required": true,
+        "receipt_path": "data/ingest_receipts/qullamaggie_5m.receipt.json",
+        "lockbox_enforced": true,
+        "min_rows": 250
+      },
+      "cdx_eligibility": {
+        "structure_010": true,
+        "structure_020": true,
+        "screen_010": false
+      },
+      "frontier_policy": {
+        "cooldown_days": 5,
+        "max_m_screen": 4,
+        "twin_corr_flag": 0.7,
+        "hard_twin_corr": 0.85,
+        "freshness_bonus": 2.5
+      },
+      "enabled": false
+    },
+    {
+      "pod_id": "vol_surface_1d",
+      "asset_class": "options_skew_vol",
+      "clock": "1d",
+      "cohort_scope": "full_universe",
+      "source_adapter": "parquet_local",
+      "source_path": "data/macro_universe_1d.parquet",
+      "pit_rule": "close_aligned_eod",
+      "window": {
+        "is_start": "2024-01-02",
+        "is_end": "2025-12-31",
+        "lockbox_date": "2026-01-01"
+      },
+      "gates": {
+        "receipt_required": true,
+        "receipt_path": "data/ingest_receipts/vol_surface_1d.receipt.json",
+        "lockbox_enforced": true,
+        "min_rows": 250
+      },
+      "cdx_eligibility": {
+        "structure_010": true,
+        "structure_020": true,
+        "screen_010": false
+      },
+      "frontier_policy": {
+        "cooldown_days": 5,
+        "max_m_screen": 4,
+        "twin_corr_flag": 0.7,
+        "hard_twin_corr": 0.85,
+        "freshness_bonus": 2.5
+      },
+      "enabled": false
+    },
+    {
+      "pod_id": "pairs_coint_1d",
+      "asset_class": "relative_value_pairs",
+      "clock": "1d",
+      "cohort_scope": "full_universe",
+      "source_adapter": "local_parquet_derived",
+      "source_path": "data/macro_universe_1d.parquet",
+      "pairs": [
+        [
+          "XLF",
+          "KRE"
+        ],
+        [
+          "GDX",
+          "GLD"
+        ],
+        [
+          "SMH",
+          "QQQ"
+        ]
+      ],
+      "pit_rule": "close_aligned_eod",
+      "window": {
+        "is_start": "2024-01-02",
+        "is_end": "2025-12-31",
+        "lockbox_date": "2026-01-01"
+      },
+      "gates": {
+        "receipt_required": true,
+        "receipt_path": "data/ingest_receipts/pairs_coint_1d.receipt.json",
+        "lockbox_enforced": true,
+        "min_rows": 250
+      },
+      "cdx_eligibility": {
+        "structure_010": true,
+        "structure_020": false,
+        "screen_010": false
+      },
+      "frontier_policy": {
+        "cooldown_days": 5,
+        "max_m_screen": 4,
+        "twin_corr_flag": 0.7,
+        "hard_twin_corr": 0.85,
+        "freshness_bonus": 2.5
+      },
+      "enabled": false
+    },
+    {
+      "pod_id": "breadth_10d",
+      "asset_class": "internal_market_structure",
+      "clock": "1d",
+      "cohort_scope": "universe",
+      "source_adapter": "local_parquet_derived",
+      "source_path": "data/us_equities_1d.parquet",
+      "pit_rule": "close_aligned_eod",
+      "window": {
+        "is_start": "2024-01-02",
+        "is_end": "2025-12-31",
+        "lockbox_date": "2026-01-01"
+      },
+      "gates": {
+        "receipt_required": true,
+        "receipt_path": "data/ingest_receipts/breadth_10d.receipt.json",
+        "lockbox_enforced": true,
+        "min_rows": 250
+      },
+      "cdx_eligibility": {
+        "structure_010": true,
+        "structure_020": true,
+        "screen_010": true
+      },
+      "frontier_policy": {
+        "cooldown_days": 5,
+        "max_m_screen": 4,
+        "twin_corr_flag": 0.7,
+        "hard_twin_corr": 0.85,
+        "freshness_bonus": 2.5
+      },
+      "enabled": false
     }
   ]
 }
