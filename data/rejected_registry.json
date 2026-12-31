@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.1",
+  "schema_version": "2.0",
   "repo_root": "/Users/alaghu/quant-trading",
   "firewall": {
     "is_window": "2024-01-02..2025-12-31",
@@ -22,7 +22,9 @@
       "status": "REJECTED",
       "failure_axis": "multiple_testing_null",
       "summary": "0/4 BH-FDR passes on QQQ direction and batch IS staircase CSVs (T=491, mono=false).",
-      "revisit_condition": "Change clock/session (e.g., overnight vs. intraday) or non-price catalyst."
+      "revisit_condition": "Change clock/session (e.g., overnight vs. intraday) or non-price catalyst.",
+      "cohort_scope": "full_universe",
+      "composite_key": "macro_universe_1d|1d|||close_t_minus_1|full_universe"
     },
     {
       "track_code": "04_01",
@@ -34,7 +36,9 @@
       "status": "REJECTED",
       "failure_axis": "regime_instability_or_no_edge",
       "summary": "Locked REJECTED in research ledger.",
-      "revisit_condition": "Requires distinct pod, pit_rule, and pre-registered mechanism."
+      "revisit_condition": "Requires distinct pod, pit_rule, and pre-registered mechanism.",
+      "cohort_scope": "full_universe",
+      "composite_key": "macro_and_crypto_mixed|1d_and_12h|||close_t_minus_1_utc_aligned|full_universe"
     },
     {
       "track_code": "05_01",
@@ -46,7 +50,9 @@
       "status": "REJECTED",
       "failure_axis": "fdr_survival_failure",
       "summary": "0/10 BH-FDR passes (T=501; strongest raw UUP_mag p=0.01183, p_bh=0.11831).",
-      "revisit_condition": "Condition on causal regime/entropy state (06_01) or higher-resolution pod."
+      "revisit_condition": "Condition on causal regime/entropy state (06_01) or higher-resolution pod.",
+      "cohort_scope": "full_universe",
+      "composite_key": "macro_universe_1d|1d|||close_t_minus_1|full_universe"
     },
     {
       "tuple_id": "set1_macro_etf_1d_tlt_next_day_abs_ret_control",
@@ -69,7 +75,9 @@
         "bh_pass": false,
         "min_p_bh_adj_csv": 0.32972
       },
-      "revisit_condition": "Only revisit under a distinct pod/clock (e.g., FRED PIT credit/curve series or intraday session slices)."
+      "revisit_condition": "Only revisit under a distinct pod/clock (e.g., FRED PIT credit/curve series or intraday session slices).",
+      "cohort_scope": "full_universe",
+      "composite_key": "macro_etf_1d|1d|TLT|next_day_abs_ret|close_aligned_eod|full_universe"
     },
     {
       "tuple_id": "crypto_basket_12h_12h_btc_lead_lag_coint",
@@ -91,7 +99,9 @@
         "decision": "Rejected"
       },
       "revisit_condition": "Only revisit under a distinct pod, clock, or PIT data source.",
-      "recorded_ts_utc": "2026-12-31T18:46:40.673562+00:00"
+      "recorded_ts_utc": "2026-12-31T18:46:40.673562+00:00",
+      "cohort_scope": "full_universe",
+      "composite_key": "crypto_basket_12h|12h|BTC|lead_lag_coint|close_aligned_12h|full_universe"
     }
   ]
 }
