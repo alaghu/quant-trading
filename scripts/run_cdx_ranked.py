@@ -1,0 +1,254 @@
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+@dataclass(frozen=True)
+class Candidate:
+    set_name: str
+    pod_id: str
+    clock: str
+    pit_rule: str
+    target: str
+    mode: str
+    gate_tier: str
+    is_single_axis_pivot: bool = False
+    freshness_bonus: float = 0.0
+
+
+SEED_CANDIDATES: list[Candidate] = [
+    Candidate("Set 2 - Session Geometry", "macro_etf_1d", "1d", "close_aligned_eod", "IWM", "overnight_vs_intraday", "STRUCTURE", True),
+    Candidate("Set 3 - Macro Vol, Credit & Curve", "macro_etf_1d", "1d", "close_aligned_eod", "TLT", "hmm_entropy_regime", "STRUCTURE", True),
+    Candidate("Set 1 - Rates / Duration Control", "macro_etf_1d", "1d", "close_aligned_eod", "GLD", "next_day_abs_ret", "SCREEN", True),
+    Candidate("Set 5 - Cross-Venue / Microstructure", "macro_etf_1d", "1d", "close_aligned_eod", "QQQ", "next_day_abs_ret", "SCREEN", True),
+    Candidate("Set 1 - Rates / Duration Control", "macro_etf_1d", "1d", "close_aligned_eod", "TLT", "next_day_abs_ret", "SCREEN", False),
+    Candidate("FRED PIT Macro", "fred_pit_macro_1d", "1d_lagged", "realtime_vintage_release_lag", "VIXCLS", "hmm_entropy_regime", "STRUCTURE", False, 2.5),
+    Candidate("SEC EDGAR Catalysts", "sec_edgar_8k_form4", "event_ts", "sec_acceptance_datetime_cutoff", "EQ_COHORT", "event_catalyst_screen", "STRATEGY_GATE", False, 2.5),
+]
+
+
+def _load_json(path: Path, default: Any) -> Any:
+    if not path.exists():
+        return default
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _load_jsonl(path: Path) -> list[dict[str, Any]]:
+    if not path.exists():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def _tuple_key(pod_id: str, clock: str, target: str, mode: str, pit_rule: str) -> tuple[str, str, str, str, str]:
+    return (pod_id.lower(), clock.lower(), target.lower(), mode.lower(), pit_rule.lower())
+
+
+def _extract_locked_tuples(registry: Any) -> set[tuple[str, str, str, str, str]]:
+    entries = registry.get("entries", registry) if isinstance(registry, dict) else registry
+    locked: set[tuple[str, str, str, str, str]] = set()
+    if not isinstance(entries, list):
+        return locked
+    for item in entries:
+        if not isinstance(item, dict):
+            continue
+        status = str(item.get("outcome") or item.get("status") or "").upper()
+        if any(tag in status for tag in ("REJECTED", "CONTROL_ANCHOR", "020_FAIL")):
+            tup = item.get("latest_tuple") or item.get("tuple")
+            if isinstance(tup, list) and len(tup) == 5:
+                locked.add(_tuple_key(*[str(x) for x in tup]))
+            else:
+                locked.add(
+                    _tuple_key(
+                        str(item.get("pod", "")),
+                        str(item.get("clock", "")),
+                        str(item.get("target", "")),
+                        str(item.get("mode", "")),
+                        str(item.get("pit_rule", "")),
+                    )
+                )
+    return locked
+
+
+def _check_pod_gates(pod: dict[str, Any], default_lockbox: str) -> tuple[bool, str]:
+    if not pod.get("enabled", False):
+        return False, "disabled_in_manifest"
+    gates = pod.get("gates", {})
+    lockbox = str((pod.get("window") or {}).get("lockbox_date") or default_lockbox)
+    if gates.get("receipt_required", False):
+        receipt_rel = gates.get("receipt_path")
+        if not receipt_rel:
+            return False, "missing_receipt_path"
+        receipt_path = REPO_ROOT / str(receipt_rel)
+        if not receipt_path.exists():
+            return False, f"missing_receipt:{receipt_rel}"
+        receipt = _load_json(receipt_path, {})
+        max_date = str(receipt.get("max_date", ""))
+        if not max_date or max_date >= lockbox:
+            return False, f"lockbox_gate_failed:{max_date}>={lockbox}"
+        if not receipt.get("sha256"):
+            return False, "missing_receipt_sha256"
+        min_rows = int(gates.get("min_rows", 1))
+        if int(receipt.get("row_count", 0)) < min_rows:
+            return False, "insufficient_receipt_rows"
+    return True, "ok"
+
+
+def _parse_ts(val: Any) -> datetime | None:
+    if not val:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(val).replace("Z", "+00:00"))
+        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def rank_candidates(
+    manifest: dict[str, Any],
+    lineage_rows: list[dict[str, Any]],
+    registry: Any,
+    tracker: dict[str, Any],
+    allow_locked: bool = False,
+) -> list[dict[str, Any]]:
+    defaults = manifest.get("defaults", {})
+    default_lockbox = str(defaults.get("lockbox_date", "2026-01-01"))
+    pods_by_id = {p["pod_id"]: p for p in manifest.get("pods", []) if isinstance(p, dict) and "pod_id" in p}
+    locked_tuples = _extract_locked_tuples(registry)
+
+    set_counts: dict[str, int] = {}
+    for s in tracker.get("sets", []):
+        if isinstance(s, dict) and "set" in s:
+            set_counts[str(s["set"])] = int(s.get("iterations_total", 0))
+
+    run_count_by_tuple: dict[tuple[str, str, str, str, str], int] = {}
+    err_count_by_tuple: dict[tuple[str, str, str, str, str], int] = {}
+    last_ts_by_tuple: dict[tuple[str, str, str, str, str], datetime] = {}
+
+    for row in lineage_rows:
+        key = _tuple_key(
+            str(row.get("pod", "macro_etf_1d")),
+            str(row.get("clock", "1d")),
+            str(row.get("target", "")),
+            str(row.get("mode", "")),
+            str(row.get("pit_rule", "close_aligned_eod")),
+        )
+        run_count_by_tuple[key] = run_count_by_tuple.get(key, 0) + 1
+        if str(row.get("status", "")).upper() == "ERROR_ENV":
+            err_count_by_tuple[key] = err_count_by_tuple.get(key, 0) + 1
+        ts = _parse_ts(row.get("run_ts") or row.get("ts"))
+        if ts and (key not in last_ts_by_tuple or ts > last_ts_by_tuple[key]):
+            last_ts_by_tuple[key] = ts
+
+    now = datetime.now(timezone.utc)
+    ranked: list[dict[str, Any]] = []
+
+    for cand in SEED_CANDIDATES:
+        pod = pods_by_id.get(cand.pod_id)
+        if not pod:
+            ranked.append({"candidate": cand, "eligible": False, "reason": "pod_not_in_manifest", "score": -999.0})
+            continue
+        ok, reason = _check_pod_gates(pod, default_lockbox)
+        if not ok:
+            ranked.append({"candidate": cand, "eligible": False, "reason": reason, "score": -999.0})
+            continue
+
+        key = _tuple_key(cand.pod_id, cand.clock, cand.target, cand.mode, cand.pit_rule)
+        if key in locked_tuples and not allow_locked:
+            ranked.append({"candidate": cand, "eligible": False, "reason": "locked_in_rejected_registry", "score": -999.0})
+            continue
+
+        policy = pod.get("frontier_policy", {})
+        cooldown_days = float(policy.get("cooldown_days", 3))
+        repeats = run_count_by_tuple.get(key, 0)
+        env_errs = err_count_by_tuple.get(key, 0)
+        set_iters = set_counts.get(cand.set_name, 0)
+
+        orth_bonus = 2.0 if cand.gate_tier == "STRUCTURE" else (1.0 if cand.gate_tier == "SCREEN" else 0.5)
+        pivot_bonus = 1.25 if cand.is_single_axis_pivot else 0.0
+        fresh_bonus = cand.freshness_bonus + float(policy.get("freshness_bonus", 0.0)) * (0.25 if repeats == 0 else 0.0)
+        set_balance_bonus = max(0.0, 1.5 - 0.5 * set_iters)
+
+        cooldown_penalty = 0.0
+        last_ts = last_ts_by_tuple.get(key)
+        if last_ts is not None:
+            age_days = max(0.0, (now - last_ts).total_seconds() / 86400.0)
+            if age_days < cooldown_days:
+                cooldown_penalty = (cooldown_days - age_days) * 0.5
+
+        exhaustion_penalty = repeats * 1.5 + env_errs * 0.5
+        score = round(orth_bonus + pivot_bonus + fresh_bonus + set_balance_bonus - exhaustion_penalty - cooldown_penalty, 4)
+
+        ranked.append({
+            "candidate": cand,
+            "eligible": True,
+            "reason": "ok",
+            "score": score,
+            "repeats": repeats,
+            "env_errs": env_errs,
+        })
+
+    ranked.sort(key=lambda r: (r["eligible"], r["score"]), reverse=True)
+    return ranked
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Feedback-ranked --no-db CDX discovery runner.")
+    parser.add_argument("--manifest", default="configs/pod_manifests.json")
+    parser.add_argument("--lineage", default="data/cdx_no_db_runs.jsonl")
+    parser.add_argument("--registry", default="data/rejected_registry.json")
+    parser.add_argument("--tracker", default="data/discovery_set_tracker.json")
+    parser.add_argument("--lockbox-date", default="2026-01-01")
+    parser.add_argument("--top-k", type=int, default=3)
+    parser.add_argument("--allow-locked", action="store_true")
+    parser.add_argument("--execute", action="store_true", help="Dispatch top eligible candidate via scripts/run_cdx_nodb.py")
+    args = parser.parse_args()
+
+    manifest = _load_json(REPO_ROOT / args.manifest, {})
+    lineage_rows = _load_jsonl(REPO_ROOT / args.lineage)
+    registry = _load_json(REPO_ROOT / args.registry, {"entries": []})
+    tracker = _load_json(REPO_ROOT / args.tracker, {"sets": []})
+
+    ranked = rank_candidates(manifest, lineage_rows, registry, tracker, allow_locked=args.allow_locked)
+    print(f"Ranked {len(ranked)} candidates (lockbox < {args.lockbox_date}, --no-db default):")
+    for idx, item in enumerate(ranked[: max(args.top_k, len(ranked))], 1):
+        c: Candidate = item["candidate"]
+        print(
+            f"  {idx}. score={item['score']:7.3f} | eligible={str(item['eligible']):5} | "
+            f"{c.pod_id}/{c.clock} {c.target} {c.mode} | reason={item['reason']}"
+        )
+
+    if args.execute:
+        eligible = [r for r in ranked if r["eligible"]]
+        if not eligible:
+            print("[QUIET_CYCLE] No eligible unblocked candidates cleared gating.")
+            return 0
+        top = eligible[0]["candidate"]
+        cmd = [
+            sys.executable,
+            str(REPO_ROOT / "scripts/run_cdx_nodb.py"),
+            "--set", top.set_name,
+            "--pod", top.pod_id,
+            "--clock", top.clock,
+            "--pit-rule", top.pit_rule,
+            "--target", top.target,
+            "--mode", top.mode,
+            "--lockbox-date", args.lockbox_date,
+        ]
+        print("[DISPATCH]", " ".join(cmd))
+        proc = subprocess.run(cmd, cwd=str(REPO_ROOT), check=False)
+        return proc.returncode
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
