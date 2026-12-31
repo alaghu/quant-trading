@@ -1,7 +1,7 @@
 {
   "lockbox_date": "2026-01-01",
   "total_sets": 5,
-  "total_iterations": 12,
+  "total_iterations": 13,
   "sets": [
     {
       "set": "Set 1 - Rates / Duration Control",
@@ -39,15 +39,15 @@
     },
     {
       "set": "Set 4 - Event & Filing Catalysts",
-      "iterations_total": 2,
+      "iterations_total": 3,
       "outcome_counts": {
-        "AUDIT_ONLY": 1,
+        "AUDIT_ONLY": 2,
         "ERROR_ENV": 1
       },
-      "latest_status": "ERROR_ENV",
+      "latest_status": "AUDIT_ONLY",
       "latest_target": "EQ_COHORT",
       "latest_mode": "staircase_and_notebook_audit",
-      "latest_exit_code": 2
+      "latest_exit_code": 0
     },
     {
       "set": "Set 5 - Cross-Venue / Microstructure",
