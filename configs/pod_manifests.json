@@ -176,7 +176,7 @@
         "hard_twin_corr": 0.85,
         "freshness_bonus": 2.5
       },
-      "enabled": false
+      "enabled": true
     }
   ]
 }
