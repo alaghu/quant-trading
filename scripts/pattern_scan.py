@@ -637,7 +637,7 @@ def main() -> None:
     parser.add_argument(
         "--mode",
         default="next_day_abs_ret",
-        choices=["next_day_abs_ret", "next_day_ret", "same_day_hedge", "staircase"],
+        choices=list(REGISTRY.keys()),
     )
     parser.add_argument("--k-neighbors", type=int, default=15, help="k for mutual_info_regression & matching null bar")
     parser.add_argument("--n-perm", type=int, default=100, help="Block-permutation draws for MI noise ceiling")
@@ -649,8 +649,11 @@ def main() -> None:
     parser.add_argument("--next-02", default=None, help="Override 02_01 next experiment spec")
     parser.add_argument("--source", default="manual", choices=["manual", "cron"], help="Tag run origin for DB/JSONL queries")
     parser.add_argument("--no-db", action="store_true", help="Skip writing SQLite/JSONL history for this run")
+    parser.add_argument("--lockbox-date", default="2026-01-01", help="IS/OOS firewall cutoff (must remain <= 2026-01-01)")
     parser.add_argument("--list-modes", action="store_true", help="Print JSON manifest of registered discovery modes and exit")
     args = parser.parse_args()
+    if args.lockbox_date > "2026-01-01":
+        raise SystemExit(f"Lockbox breach: --lockbox-date {args.lockbox_date} exceeds 2026-01-01")
     if args.list_modes:
         print(json.dumps(list_modes_manifest(), indent=2))
         return
@@ -727,10 +730,12 @@ def main() -> None:
     print(f"Gate: gate_tier={res_02.gate_tier} | m={res_02.m} | BH-FDR={res_02.bh_method} | bh_pass={res_02.bh_pass_count}/{res_02.m} | decision={res_02.decision}")
     print(f"  Next: {res_02.next_spec}")
     summary = res_02.features_df
-
     out_path = DATA_DIR / f"pattern_scan_{args.target.lower()}_{args.mode}.csv"
-    summary.write_csv(out_path)
-    print(f"\nSaved compact summary -> {out_path}")
+    if summary is not None:
+        summary.write_csv(out_path)
+        print(f"\nSaved compact summary -> {out_path}")
+    else:
+        print(f"\n[INFO] Skipping CSV export for mode={args.mode} (no feature summary table)")
     if not args.no_db:
         run_id, db_path, jsonl_path = log_pattern_run(
             run_meta=RUN_META,

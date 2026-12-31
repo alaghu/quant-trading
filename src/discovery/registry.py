@@ -10,6 +10,7 @@ from src.discovery.methods.screen_010 import run_screen_010
 from src.discovery.methods.structure_010 import run_structure_010
 from src.discovery.methods.structure_012 import run_structure_012
 from src.discovery.methods.structure_020 import run_structure_020
+from src.discovery.methods.strategy_020 import run_lead_lag_coint
 
 RunnerFn = Callable[[pl.DataFrame, DiscoveryRequest], CheckResult]
 
@@ -79,6 +80,15 @@ REGISTRY: dict[str, MethodSpec] = {
         runner=run_structure_020,
         implemented=True,
         description="Causal forward-filtered 2-state HMM + ordinal permutation entropy",
+    ),
+    "lead_lag_coint": MethodSpec(
+        mode="lead_lag_coint",
+        pattern_code="04_01",
+        stage_code="strategy_020",
+        gate_tier="STRATEGY",
+        runner=run_lead_lag_coint,
+        implemented=True,
+        description="Cross-asset lead-lag & Engle-Granger/OU cointegration (fee_bps=8, <2026-01-01 IS)",
     ),
 }
 
