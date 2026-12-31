@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from datetime import datetime, timezone
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 LINEAGE_PATH = REPO_ROOT / "data" / "cdx_no_db_runs.jsonl"
@@ -141,6 +142,30 @@ def main() -> int:
         args.lockbox_date,
         "--no-db",
     ]
+    AUDIT_ONLY_MODES = {"staircase_and_notebook_audit", "read_only_audit"}
+    if args.mode in AUDIT_ONLY_MODES:
+        now_utc = datetime.now(timezone.utc).isoformat()
+        record = {
+            "run_id": f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}_{args.target}_{args.mode}_audit",
+            "ts_utc": now_utc,
+            "set": args.set_label,
+            "pod": args.pod,
+            "clock": args.clock,
+            "pit_rule": args.pit_rule,
+            "target": args.target,
+            "mode": args.mode,
+            "lockbox_date": args.lockbox_date,
+            "exit_code": 0,
+            "status": "AUDIT_ONLY",
+            "final_gate": "AUDIT_ONLY",
+        }
+        LINEAGE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with LINEAGE_PATH.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(record) + "\n")
+        print(f"[AUTO-REGISTRY] status=AUDIT_ONLY | skipped rejected_registry.json (lineage logged to {LINEAGE_PATH.name})")
+        tracker_path = rebuild_discovery_tracker(args.lockbox_date)
+        print(f"[TRACKER] updated {tracker_path.name}")
+        return 0
     proc = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True)
     sys.stdout.write(proc.stdout)
     if proc.stderr:
