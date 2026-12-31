@@ -1,7 +1,7 @@
 {
   "lockbox_date": "2026-01-01",
   "total_sets": 6,
-  "total_iterations": 15,
+  "total_iterations": 16,
   "sets": [
     {
       "set": "Set 1 - Rates / Duration Control",
@@ -63,9 +63,9 @@
     },
     {
       "set": "Set 8 - Cross-Asset Carry & Curve Roll",
-      "iterations_total": 1,
+      "iterations_total": 2,
       "outcome_counts": {
-        "PROCEED_OR_STRUCTURE": 1
+        "PROCEED_OR_STRUCTURE": 2
       },
       "latest_status": "PROCEED_OR_STRUCTURE",
       "latest_target": "IEF",
