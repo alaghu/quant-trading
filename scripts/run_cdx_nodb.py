@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os
 import argparse
 import json
 import re
@@ -165,7 +166,16 @@ def main() -> int:
         tracker_path = rebuild_discovery_tracker(args.lockbox_date)
         print(f"[TRACKER] updated {tracker_path.name}")
         return 0
-    proc = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True)
+    
+    manifest_path = REPO_ROOT / "configs/pod_manifests.json"
+    manifest_doc = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
+    pod_cfg = next((x for x in manifest_doc.get("pods", []) if x.get("pod_id") == args.pod), {})
+    child_env = dict(os.environ)
+    child_env["CDX_POD_ID"] = args.pod
+    if pod_cfg.get("source_path"):
+        child_env["CDX_SOURCE_PATH"] = str(REPO_ROOT / pod_cfg["source_path"])
+
+    proc = subprocess.run(cmd, cwd=REPO_ROOT, env=child_env, capture_output=True, text=True)
     sys.stdout.write(proc.stdout)
     if proc.stderr:
         sys.stderr.write(proc.stderr)
