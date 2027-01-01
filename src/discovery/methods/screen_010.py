@@ -39,6 +39,8 @@ def default_next_02(req: DiscoveryRequest) -> str:
 def run_screen_010(macro_is: pl.DataFrame, req: DiscoveryRequest) -> CheckResult:
     """Screen 010 (legacy 02_01): MI (matching-k block-perm ceiling) + Spearman BH-FDR + TimeSeriesSplit LassoCV."""
     all_syms = sorted(macro_is["symbol"].unique().to_list())
+    if req.target in {"EQ_5M", "BREADTH_10D"}:
+        raise ValueError(f"Synthetic target {req.target} is not wired in screen_010 (mode={req.mode})")
     if req.target not in all_syms:
         raise ValueError(f"{req.target} not found in macro_universe_1d. Available: {all_syms}")
 

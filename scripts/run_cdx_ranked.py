@@ -413,7 +413,6 @@ def main() -> int:
         # V1_AUTO_EXHAUST_LOOP
         if getattr(args, "auto_exhaust", False):
             from collections import Counter
-            import subprocess, sys
 
             locked_tuples = _v1_load_rejected_tuples(args.registry)
             cooled_pods = _v1_active_cooldown_pods(args.lineage, getattr(args, "cooldown_seconds", 3600))

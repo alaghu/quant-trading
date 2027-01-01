@@ -685,7 +685,8 @@ def main() -> None:
             print(f"Bootstrap 10d: diff={boot_info['obs_diff']:+.5f} | 95% CI=[{boot_info['ci95_lo']:+.5f}, {boot_info['ci95_hi']:+.5f}] | P(>0)={boot_info['p_boot_gt0']:.3%}")
         print(f"Saved staircase summary -> {out_path}")
         return
-    print(f"Input: {MACRO_PATH.name} | IS cutoff < {LOCKBOX_DATE} (2026+ SEALED)")
+    _src_name = Path(os.environ.get("CDX_SOURCE_PATH", "") or str(MACRO_PATH)).name
+print(f"Input: {_src_name} | IS cutoff < {LOCKBOX_DATE} (2026+ SEALED)")
     RUN_META.clear()
     t0_run = time.perf_counter()
     req = DiscoveryRequest(
