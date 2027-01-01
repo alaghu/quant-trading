@@ -1,36 +1,58 @@
+import fs from "node:fs";
+import path from "node:path";
 import Link from "next/link";
+import { OpenPositionsCard, type OpenPositionRow } from "@/components/OpenPositionsCard";
 import { PaperRunnerPanel } from "@/components/PaperRunnerPanel";
-import { getReadOnlyPaperPositions } from "@/lib/paper-positions";
 import { RegimeTimingCard } from "@/components/RegimeTimingCard";
+import { getReadOnlyPaperPositions } from "@/lib/paper-positions";
 import { getPaperMonitorTelemetry, getPaperRunnerSnapshot } from "@/lib/paper-store";
 
 export const dynamic = "force-dynamic";
 
-function formatEtDateHeading(isoDate: string): string {
-  const [y, m, d] = isoDate.split("-").map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/New_York",
-    weekday: "long",
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  }).format(dt);
-}
-
-function getTodayEtIso(now = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/New_York",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
+function readRiskPerShareByAccountSymbol(paperDir: string): Record<string, number> {
+  const map: Record<string, number> = {};
+  const candidates = [
+    path.join(paperDir, "qullamaggie_orb_v2", "state.json"),
+    path.join(paperDir, "qullamaggie_orb_v3", "state.json"),
+    path.join(paperDir, "paper", "qullamaggie_orb_v2", "state.json"),
+    path.join(paperDir, "paper", "qullamaggie_orb_v3", "state.json"),
+  ];
+  const visit = (node: unknown, accountHint = "") => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item, accountHint);
+      return;
+    }
+    const obj = node as Record<string, unknown>;
+    const acct = String(obj.account ?? obj.account_id ?? accountHint ?? "");
+    const sym = String(obj.symbol ?? "");
+    const risk = Number(obj.risk_per_share ?? obj.riskPerShare ?? NaN);
+    if (sym && Number.isFinite(risk) && risk > 0) {
+      if (acct) map[`${acct}:${sym}`] = risk;
+      map[sym] = risk;
+    }
+    for (const [k, v] of Object.entries(obj)) {
+      if (k.includes(":") && Number.isFinite(Number((v as any)?.risk_per_share ?? (v as any)?.riskPerShare ?? NaN))) {
+        const r = Number((v as any).risk_per_share ?? (v as any).riskPerShare);
+        if (r > 0) map[k] = r;
+      } else if (typeof v === "object" && v !== null) {
+        visit(v, acct);
+      }
+    }
+  };
+  for (const file of candidates) {
+    if (!fs.existsSync(file)) continue;
+    try {
+      visit(JSON.parse(fs.readFileSync(file, "utf8")));
+    } catch {}
+  }
+  return map;
 }
 
 export default async function PaperMonitorPage() {
+  const positions = await getReadOnlyPaperPositions();
   const snapshot = getPaperRunnerSnapshot({ tailLimit: 50 });
   const telemetry = getPaperMonitorTelemetry(snapshot.paper_dir);
-  const positions = await getReadOnlyPaperPositions();
 
   return (
     <main className="mx-auto max-w-7xl space-y-6 p-6 text-slate-100">
@@ -60,20 +82,9 @@ export default async function PaperMonitorPage() {
         <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-4">
           <div className="font-mono text-[11px] uppercase text-slate-400">Daily Check Date (ET)</div>
           <div className="mt-1 text-lg font-semibold">{telemetry.checkDateLabel}</div>
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-400">
-            <span
-              className={`rounded px-2 py-0.5 font-mono text-[11px] ring-1 ${
-                telemetry.regimeLabel === "NOT SCANNED TODAY"
-                  ? "bg-amber-500/15 text-amber-300 ring-amber-500/40"
-                  : telemetry.regimeLabel === "ERRORED TODAY"
-                    ? "bg-rose-500/15 text-rose-300 ring-rose-500/40"
-                    : "bg-emerald-500/15 text-emerald-300 ring-emerald-500/40"
-              }`}
-            >
-              {telemetry.regimeLabel}
-            </span>
-            <span>{telemetry.scheduleNote}</span>
-          </div>
+          <p className="mt-2 text-xs text-slate-400">
+            QQQ Regime: <span className="text-emerald-300">{telemetry.regimeLabel}</span> · {telemetry.scheduleNote}
+          </p>
           <div className="mt-2 flex flex-wrap gap-1">
             {telemetry.watchlist.map((sym) => (
               <span key={sym} className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-200">
@@ -97,67 +108,43 @@ export default async function PaperMonitorPage() {
       </section>
 
       <PaperRunnerPanel namespaces={snapshot.namespaces} />
-
-      <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-100">Open Positions (Read-Only)</h2>
-            <p className="text-xs text-slate-400">
-              Broker snapshot cross-checked against local state.json · No order actions
-            </p>
-          </div>
-          <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-300">
-            {positions.degraded ? "DEGRADED / CACHE" : "ALPACA-RO"}
-          </span>
-        </div>
-        {positions.note && (
-          <p className="font-mono text-[11px] text-amber-300">{positions.note}</p>
-        )}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left font-mono text-xs">
-            <thead className="border-b border-slate-800 text-slate-400">
-              <tr>
-                <th className="py-2 pr-3">Account</th>
-                <th className="py-2 pr-3">Symbol</th>
-                <th className="py-2 pr-3">Qty</th>
-                <th className="py-2 pr-3">Avg</th>
-                <th className="py-2 pr-3">Mark</th>
-                <th className="py-2 pr-3">Mkt Val</th>
-                <th className="py-2 pr-3">Unrealized P&amp;L</th>
-                <th className="py-2">State Sync</th>
-              </tr>
-            </thead>
-            <tbody>
-              {positions.rows.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="py-2 text-slate-400">No open positions</td>
-                </tr>
-              ) : (
-                positions.rows.map((r) => (
-                  <tr key={`${r.accountId}-${r.symbol}`} className="border-b border-slate-800/60">
-                    <td className="py-1.5 pr-3 text-slate-300">{r.accountId}</td>
-                    <td className="py-1.5 pr-3 text-sky-300">{r.symbol}</td>
-                    <td className="py-1.5 pr-3">{r.source === "alpaca-ro" ? r.qty : "—"}</td>
-                    <td className="py-1.5 pr-3">{r.source === "alpaca-ro" ? r.avgEntry.toFixed(2) : "—"}</td>
-                    <td className="py-1.5 pr-3">{r.source === "alpaca-ro" ? r.currentPrice.toFixed(2) : "—"}</td>
-                    <td className="py-1.5 pr-3">{r.source === "alpaca-ro" ? `${r.marketValue.toFixed(2)}` : "—"}</td>
-                    <td className={`py-1.5 pr-3 ${r.unrealizedPl >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
-                      {r.source === "alpaca-ro"
-                        ? `${r.unrealizedPl >= 0 ? "+" : ""}${r.unrealizedPl.toFixed(2)} (${r.unrealizedPlPc.toFixed(2)}%)`
-                        : "—"}
-                    </td>
-                    <td className="py-1.5">
-                      <span className={`rounded px-1.5 py-0.5 text-[10px] ${r.syncStatus === "SYNCED" ? "bg-emerald-500/20 text-emerald-200" : "bg-amber-500/20 text-amber-200"}`}>
-                        {r.syncStatus}
-                      </span>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      {(() => {
+        const riskByAccountSymbol = readRiskPerShareByAccountSymbol(snapshot.paper_dir);
+        const positionRows: OpenPositionRow[] = (positions?.rows ?? []).map((row: any) => {
+          const account =
+            row.account ??
+            row.accountId ??
+            row.account_id ??
+            row.runnerAccount ??
+            row.source ??
+            "";
+          const symbol = String(row.symbol ?? "");
+          const avg = Number(row.avg ?? row.avgEntry ?? row.avg_entry_price ?? 0);
+          const mark = Number(row.mark ?? row.currentPrice ?? row.current_price ?? 0);
+          const mktVal = Number(row.mktVal ?? row.marketValue ?? row.market_value ?? 0);
+          const unrealizedPl = Number(row.unrealizedPl ?? row.unrealized_pl ?? 0);
+          const rawPct = row.unrealizedPlPct ?? row.unrealizedPlPc ?? row.unrealized_plpc ?? 0;
+          const pct =
+            row.unrealizedPlPct !== undefined
+              ? Number(row.unrealizedPlPct)
+              : Number(rawPct) * (Math.abs(Number(rawPct)) <= 1 && row.unrealized_plpc !== undefined ? 100 : 1);
+          return {
+            account,
+            symbol,
+            qty: Number(row.qty ?? 0),
+            avg,
+            mark,
+            mktVal,
+            unrealizedPl,
+            unrealizedPlPct: pct,
+            stateSync: row.stateSync ?? row.syncStatus ?? "SYNCED",
+            riskPerShare: row.riskPerShare ?? row.risk_per_share ?? riskByAccountSymbol[`${account}:${symbol}`] ?? riskByAccountSymbol[symbol] ?? null,
+            targetR: 3.0,
+            syntheticSeed: Boolean(row.syntheticSeed ?? row.synthetic_seed),
+          };
+        });
+        return <OpenPositionsCard rows={positionRows} initialUpdatedAt={undefined} />;
+      })()}
 
       <RegimeTimingCard
         data={{
