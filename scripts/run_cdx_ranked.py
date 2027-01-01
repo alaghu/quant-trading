@@ -209,6 +209,66 @@ def rank_candidates(
     return ranked
 
 
+def _v1_load_rejected_tuples(path_str: str = "data/rejected_registry.json") -> set:
+    import json
+    from pathlib import Path
+
+    rp = Path(path_str)
+    if not rp.exists():
+        return set()
+    try:
+        raw = json.loads(rp.read_text(encoding="utf-8"))
+    except Exception:
+        return set()
+    entries = raw.get("entries", raw) if isinstance(raw, dict) else (raw if isinstance(raw, list) else [])
+    locked = set()
+    for e in entries:
+        if not isinstance(e, dict):
+            continue
+        key = (
+            str(e.get("pod") or e.get("pod_id") or ""),
+            str(e.get("clock") or ""),
+            str(e.get("target") or ""),
+            str(e.get("mode") or ""),
+            str(e.get("pit_rule") or ""),
+        )
+        if any(key):
+            locked.add(key)
+    return locked
+
+
+def _v1_active_cooldown_pods(runs_path: str = "data/cdx_no_db_runs.jsonl", cooldown_seconds: int = 3600) -> set:
+    import json
+    from datetime import datetime, timezone
+    from pathlib import Path
+
+    lp = Path(runs_path)
+    if not lp.exists():
+        return set()
+    now = datetime.now(timezone.utc)
+    cooled = set()
+    for line in lp.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except Exception:
+            continue
+        if row.get("status") != "ERROR_ENV":
+            continue
+        ts = row.get("ts_utc") or row.get("timestamp_utc") or ""
+        pod = row.get("pod") or row.get("pod_id") or ""
+        if not pod or not ts:
+            continue
+        try:
+            dt = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+            if (now - dt).total_seconds() < cooldown_seconds:
+                cooled.add(pod)
+        except Exception:
+            cooled.add(pod)
+    return cooled
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Feedback-ranked --no-db CDX discovery runner.")
     parser.add_argument("--manifest", default="configs/pod_manifests.json")
@@ -219,6 +279,10 @@ def main() -> int:
     parser.add_argument("--top-k", type=int, default=3)
     parser.add_argument("--allow-locked", action="store_true")
     parser.add_argument("--execute", action="store_true", help="Dispatch top eligible candidate via scripts/run_cdx_nodb.py")
+    parser.add_argument("--auto-exhaust", action="store_true", help="Run capped single-axis pivots until exhaustion (no bandit, no LLM)")
+    parser.add_argument("--max-ticks", type=int, default=5, help="Hard per-invocation tick cap for --auto-exhaust")
+    parser.add_argument("--max-per-pod", type=int, default=2, help="Hard per-pod run cap for --auto-exhaust")
+    parser.add_argument("--cooldown-seconds", type=int, default=3600, help="Cooldown window for ERROR_ENV pods")
     args = parser.parse_args()
 
     manifest = _load_json(REPO_ROOT / args.manifest, {})
@@ -239,6 +303,74 @@ def main() -> int:
         eligible = [r for r in ranked if r["eligible"]]
         if not eligible:
             print("[QUIET_CYCLE] No eligible unblocked candidates cleared gating.")
+            return 0
+        # V1_AUTO_EXHAUST_LOOP
+        if getattr(args, "auto_exhaust", False):
+            from collections import Counter
+            import subprocess, sys
+
+            locked_tuples = _v1_load_rejected_tuples(args.registry)
+            cooled_pods = _v1_active_cooldown_pods(args.lineage, getattr(args, "cooldown_seconds", 3600))
+            per_pod = Counter()
+            tried_keys = set()
+            ticks = 0
+            max_ticks = max(1, int(getattr(args, "max_ticks", 5)))
+            max_per_pod = max(1, int(getattr(args, "max_per_pod", 2)))
+
+            while ticks < max_ticks:
+                pool = [r["candidate"] for r in ranked if r.get("eligible")]
+                picked = None
+                for cand in pool:
+                    pod = getattr(cand, "pod", None) or getattr(cand, "pod_id", None) or ((cand.get("pod") if isinstance(cand, dict) else getattr(cand, "pod", None)) if isinstance(cand, dict) else "") or ""
+                    key = (
+                        pod,
+                        str((cand.get("clock") if isinstance(cand, dict) else getattr(cand, "clock", None)) or ""),
+                        str((cand.get("target") if isinstance(cand, dict) else getattr(cand, "target", None)) or ""),
+                        str((cand.get("mode") if isinstance(cand, dict) else getattr(cand, "mode", None)) or ""),
+                        str((cand.get("pit_rule") if isinstance(cand, dict) else getattr(cand, "pit_rule", None)) or ""),
+                    )
+                    if key in tried_keys or key in locked_tuples or pod in cooled_pods or per_pod[pod] >= max_per_pod:
+                        continue
+                    picked = (cand, pod, key)
+                    break
+
+                if picked is None:
+                    print("[EXHAUSTED] Zero eligible, non-locked, non-cooled single-axis tuples remain.")
+                    return 0
+
+                cand, pod, key = picked
+                tried_keys.add(key)
+                per_pod[pod] += 1
+                ticks += 1
+
+                target = str((cand.get("target") if isinstance(cand, dict) else getattr(cand, "target", None)) or "")
+                mode = str((cand.get("mode") if isinstance(cand, dict) else getattr(cand, "mode", None)) or "")
+                set_label = (
+                    (cand.get("set_name") if isinstance(cand, dict) else getattr(cand, "set_name", None))
+                    or (cand.get("set") if isinstance(cand, dict) else getattr(cand, "set", None))
+                    or f"v1_exhaust_{pod or 'unknown'}"
+                )
+                clock = (cand.get("clock") if isinstance(cand, dict) else getattr(cand, "clock", None)) or ""
+                pit_rule = (cand.get("pit_rule") if isinstance(cand, dict) else getattr(cand, "pit_rule", None)) or ""
+                cmd = [
+                    sys.executable, "scripts/run_cdx_nodb.py",
+                    "--set", str(set_label),
+                    "--pod", pod,
+                    "--target", target,
+                    "--mode", mode,
+                    "--lockbox-date", str(args.lockbox_date),
+                ]
+                if clock:
+                    cmd.extend(["--clock", str(clock)])
+                if pit_rule:
+                    cmd.extend(["--pit-rule", str(pit_rule)])
+                print(f"[AUTO-EXHAUST {ticks}/{max_ticks}] pod={pod} target={target} mode={mode}")
+                if args.execute:
+                    rc = subprocess.call(cmd)
+                    if rc != 0:
+                        cooled_pods.add(pod)
+
+            print(f"[CAP_REACHED] Completed {ticks} bounded V1 auto-exhaust ticks.")
             return 0
         top = eligible[0]["candidate"]
         cmd = [

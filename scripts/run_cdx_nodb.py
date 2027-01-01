@@ -79,6 +79,106 @@ def upsert_rejected(entry: dict) -> bool:
 
 
 
+
+def _load_v1_manifest_and_receipts(lockbox_date: str):
+    import json
+    from pathlib import Path
+
+    manifests_p = Path("configs/pod_manifests.json")
+    receipts_dir = Path("data/ingest_receipts")
+
+    manifests = json.loads(manifests_p.read_text(encoding="utf-8")) if manifests_p.exists() else {}
+    pods_raw = manifests.get("pods", manifests) if isinstance(manifests, dict) else {}
+    pods_cfg = (
+        {pod["pod_id"]: pod for pod in pods_raw if isinstance(pod, dict) and pod.get("pod_id")}
+        if isinstance(pods_raw, list)
+        else (pods_raw if isinstance(pods_raw, dict) else {})
+    )
+
+    receipts = {}
+    if receipts_dir.exists():
+        for rp in receipts_dir.glob("*.receipt.json"):
+            try:
+                doc = json.loads(rp.read_text(encoding="utf-8"))
+                pod_key = doc.get("pod_id") or rp.name.split(".")[0]
+                receipts[pod_key] = doc
+            except Exception:
+                pass
+    return pods_cfg, receipts
+
+
+def build_v1_tags(
+    *,
+    pod: str,
+    target: str,
+    mode: str,
+    status: str,
+    lockbox_date: str,
+    exit_code: int,
+    source_path: str = "",
+) -> dict:
+    pods_cfg, receipts = _load_v1_manifest_and_receipts(str(lockbox_date or "2026-01-01"))
+    cfg = pods_cfg.get(pod, {})
+    enabled = bool(cfg.get("enabled", False))
+    src_path = str(cfg.get("source_path") or cfg.get("path") or source_path or "")
+    gates = cfg.get("gates") if isinstance(cfg.get("gates"), dict) else {}
+    receipt_required = bool(gates.get("receipt_required", True))
+
+    receipt = receipts.get(pod)
+    receipt_sha_ok = bool(receipt and receipt.get("sha256"))
+    receipt_date_ok = bool(
+        receipt
+        and str(receipt.get("max_date_is") or receipt.get("max_date") or "9999-12-31")
+        < str(lockbox_date or "2026-01-01")
+    )
+
+    if receipt is None:
+        receipt_status = "NOT_REQUIRED" if (enabled and not receipt_required) else "MISSING_RECEIPT"
+    elif receipt_sha_ok and receipt_date_ok:
+        receipt_status = "RECEIPT_VERIFIED"
+    else:
+        receipt_status = "PENDING_RECEIPT"
+
+    if target in {"EQ_5M", "BREADTH_10D"} or mode == "staircase_and_notebook_audit":
+        data_fidelity = "UNWIRED_TARGET"
+    elif pod in {"event_audit_readonly"} or ("macro_universe_1d.parquet" in src_path and pod != "macro_etf_1d"):
+        data_fidelity = "PROXY_DATA"
+    elif enabled and receipt_status in {"RECEIPT_VERIFIED", "NOT_REQUIRED"}:
+        data_fidelity = "DEDICATED_POD"
+    elif enabled and src_path:
+        data_fidelity = "UNVERIFIED_POD_SOURCE"
+    else:
+        data_fidelity = "UNWIRED_OR_DISABLED"
+
+    if status == "CONTROL_ANCHOR":
+        outcome_tag = "CONTROL_ANCHOR"
+    elif status == "REJECTED":
+        outcome_tag = "NULL_FDR"
+    elif status == "ERROR_ENV":
+        outcome_tag = "ROUTE_OR_SCHEMA_ERR" if "audit" in mode else "ERROR_ENV"
+    elif mode in {"overnight_vs_intraday", "hmm_entropy_regime"}:
+        outcome_tag = "STRUCTURE_ONLY_M0"
+    else:
+        outcome_tag = status
+
+    if status in {"CONTROL_ANCHOR", "REJECTED"}:
+        exhaustion_state = "LOCKED_TUPLE"
+    elif not enabled or receipt_status in {"MISSING_RECEIPT", "PENDING_RECEIPT"}:
+        exhaustion_state = "WAKE_ON_NEW_RECEIPT"
+    elif status == "ERROR_ENV":
+        exhaustion_state = "COOLDOWN_ACTIVE"
+    else:
+        exhaustion_state = "PIVOT_AVAILABLE"
+
+    return {
+        "data_fidelity": data_fidelity,
+        "receipt_status": receipt_status,
+        "lockbox_ok": str(lockbox_date or "2026-01-01") <= "2026-01-01",
+        "outcome_tag": outcome_tag,
+        "exhaustion_state": exhaustion_state,
+        "exit_code": exit_code,
+    }
+
 def rebuild_discovery_tracker(lockbox_date: str = "2026-01-01") -> Path:
     from collections import Counter, defaultdict
 
@@ -198,6 +298,10 @@ def main() -> int:
         "final_gate": parsed["final_gate"],
     }
     LINEAGE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    record.setdefault("v1_tags", build_v1_tags(
+        pod=args.pod, target=args.target, mode=args.mode, status=status,
+        lockbox_date=args.lockbox_date, exit_code=proc.returncode,
+    ))
     with LINEAGE_PATH.open("a", encoding="utf-8") as f:
         f.write(json.dumps(record) + "\n")
 
