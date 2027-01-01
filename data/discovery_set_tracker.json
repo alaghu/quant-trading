@@ -1,7 +1,7 @@
 {
   "lockbox_date": "2026-01-01",
   "total_sets": 10,
-  "total_iterations": 45,
+  "total_iterations": 50,
   "sets": [
     {
       "set": "FRED PIT Macro",
@@ -16,15 +16,16 @@
     },
     {
       "set": "Set 1 - Rates / Duration Control",
-      "iterations_total": 5,
+      "iterations_total": 8,
       "outcome_counts": {
         "CONTROL_ANCHOR": 1,
-        "PROCEED_OR_STRUCTURE": 4
+        "PROCEED_OR_STRUCTURE": 4,
+        "ERROR_ENV": 3
       },
-      "latest_status": "PROCEED_OR_STRUCTURE",
-      "latest_target": "GLD",
+      "latest_status": "ERROR_ENV",
+      "latest_target": "TLT",
       "latest_mode": "next_day_abs_ret",
-      "latest_exit_code": 0
+      "latest_exit_code": 1
     },
     {
       "set": "Set 10 - Breadth & Internal Structure",
@@ -39,9 +40,9 @@
     },
     {
       "set": "Set 2 - Session Geometry",
-      "iterations_total": 6,
+      "iterations_total": 7,
       "outcome_counts": {
-        "PROCEED_OR_STRUCTURE": 6
+        "PROCEED_OR_STRUCTURE": 7
       },
       "latest_status": "PROCEED_OR_STRUCTURE",
       "latest_target": "IWM",
@@ -73,15 +74,16 @@
     },
     {
       "set": "Set 5 - Cross-Venue / Microstructure",
-      "iterations_total": 4,
+      "iterations_total": 5,
       "outcome_counts": {
         "REJECTED": 1,
-        "PROCEED_OR_STRUCTURE": 3
+        "PROCEED_OR_STRUCTURE": 3,
+        "ERROR_ENV": 1
       },
-      "latest_status": "PROCEED_OR_STRUCTURE",
+      "latest_status": "ERROR_ENV",
       "latest_target": "QQQ",
       "latest_mode": "next_day_abs_ret",
-      "latest_exit_code": 0
+      "latest_exit_code": 1
     },
     {
       "set": "Set 6 - Intraday Microstructure",

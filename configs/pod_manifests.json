@@ -330,6 +330,28 @@
       "enabled": false,
       "receipt_path": "data/ingest_receipts/crypto_basket_12h.receipt.json",
       "gate_reason": "SOL/USD parity restored via Coinbase 12h IS replacement (10960 rows, trade_count/vwap null); funding/OI/liquidation sidecars missing"
+    },
+    {
+      "pod_id": "fx_1h",
+      "enabled": false,
+      "stage_tier": "LAB",
+      "cdx_eligible": false,
+      "cohort_scope": "fx_g10_majors",
+      "pit_rule": "utc_1h_close",
+      "spread_source": "estimated_proxy",
+      "window": {
+        "is_start": "2024-01-02",
+        "is_end": "2025-12-31",
+        "lockbox_date": "2026-01-01"
+      },
+      "gates": {
+        "receipt_required": true,
+        "receipt_path": "data/ingest_receipts/fx_1h.receipt.json",
+        "lockbox_enforced": true,
+        "min_rows": 1
+      },
+      "source_path": "data/fx_1h.parquet",
+      "receipt_path": "data/ingest_receipts/fx_1h.receipt.json"
     }
   ]
 }
