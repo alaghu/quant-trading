@@ -1,0 +1,14 @@
+{
+  "pod_id": "crypto_basket_12h",
+  "source_path": "data/crypto_basket_12h.parquet",
+  "sha256": "50277ab31fc7bc322edd8c1b942679d6ebc32552e43e076592c32a00cdedc506",
+  "pit_rule": "close_aligned_eod",
+  "lockbox_date": "2026-01-01",
+  "row_count": 13552,
+  "row_count_is": 10117,
+  "min_date": "2023-01-01",
+  "max_date": "2026-12-10",
+  "max_date_is": "2025-12-31",
+  "verified_ts_utc": "2027-01-01T16:32:15.057138+00:00",
+  "status": "PASS"
+}
