@@ -1,14 +1,25 @@
 {
   "lockbox_date": "2026-01-01",
-  "total_sets": 9,
-  "total_iterations": 33,
+  "total_sets": 10,
+  "total_iterations": 45,
   "sets": [
     {
+      "set": "FRED PIT Macro",
+      "iterations_total": 2,
+      "outcome_counts": {
+        "PROCEED_OR_STRUCTURE": 2
+      },
+      "latest_status": "PROCEED_OR_STRUCTURE",
+      "latest_target": "VIXCLS",
+      "latest_mode": "hmm_entropy_regime",
+      "latest_exit_code": 0
+    },
+    {
       "set": "Set 1 - Rates / Duration Control",
-      "iterations_total": 4,
+      "iterations_total": 5,
       "outcome_counts": {
         "CONTROL_ANCHOR": 1,
-        "PROCEED_OR_STRUCTURE": 3
+        "PROCEED_OR_STRUCTURE": 4
       },
       "latest_status": "PROCEED_OR_STRUCTURE",
       "latest_target": "GLD",
@@ -17,9 +28,9 @@
     },
     {
       "set": "Set 10 - Breadth & Internal Structure",
-      "iterations_total": 2,
+      "iterations_total": 3,
       "outcome_counts": {
-        "ERROR_ENV": 2
+        "ERROR_ENV": 3
       },
       "latest_status": "ERROR_ENV",
       "latest_target": "BREADTH_10D",
@@ -28,9 +39,9 @@
     },
     {
       "set": "Set 2 - Session Geometry",
-      "iterations_total": 4,
+      "iterations_total": 6,
       "outcome_counts": {
-        "PROCEED_OR_STRUCTURE": 4
+        "PROCEED_OR_STRUCTURE": 6
       },
       "latest_status": "PROCEED_OR_STRUCTURE",
       "latest_target": "IWM",
@@ -39,9 +50,9 @@
     },
     {
       "set": "Set 3 - Macro Vol, Credit & Curve",
-      "iterations_total": 4,
+      "iterations_total": 6,
       "outcome_counts": {
-        "PROCEED_OR_STRUCTURE": 4
+        "PROCEED_OR_STRUCTURE": 6
       },
       "latest_status": "PROCEED_OR_STRUCTURE",
       "latest_target": "TLT",
@@ -50,22 +61,22 @@
     },
     {
       "set": "Set 4 - Event & Filing Catalysts",
-      "iterations_total": 3,
+      "iterations_total": 4,
       "outcome_counts": {
         "AUDIT_ONLY": 2,
-        "ERROR_ENV": 1
+        "ERROR_ENV": 2
       },
-      "latest_status": "AUDIT_ONLY",
+      "latest_status": "ERROR_ENV",
       "latest_target": "EQ_COHORT",
-      "latest_mode": "staircase_and_notebook_audit",
-      "latest_exit_code": 0
+      "latest_mode": "event_catalyst_screen",
+      "latest_exit_code": 2
     },
     {
       "set": "Set 5 - Cross-Venue / Microstructure",
-      "iterations_total": 3,
+      "iterations_total": 4,
       "outcome_counts": {
         "REJECTED": 1,
-        "PROCEED_OR_STRUCTURE": 2
+        "PROCEED_OR_STRUCTURE": 3
       },
       "latest_status": "PROCEED_OR_STRUCTURE",
       "latest_target": "QQQ",
@@ -98,9 +109,9 @@
     },
     {
       "set": "Set 8 - Cross-Asset Carry & Curve Roll",
-      "iterations_total": 4,
+      "iterations_total": 6,
       "outcome_counts": {
-        "PROCEED_OR_STRUCTURE": 4
+        "PROCEED_OR_STRUCTURE": 6
       },
       "latest_status": "PROCEED_OR_STRUCTURE",
       "latest_target": "IEF",

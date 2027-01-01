@@ -209,6 +209,112 @@ def rank_candidates(
     return ranked
 
 
+def _v1_expand_all_set_candidates(
+    seed_candidates: list,
+    tracker_path: str = "data/discovery_set_tracker.json",
+    manifest_path: str = "configs/pod_manifests.json",
+    receipts_dir: str = "data/ingest_receipts",
+    lockbox_date: str = "2026-01-01",
+) -> list:
+    import json
+    from pathlib import Path
+
+    expanded = list(seed_candidates or [])
+    seen = set()
+    for c in expanded:
+        pod = getattr(c, "pod", None) or getattr(c, "pod_id", None) or (c.get("pod") if isinstance(c, dict) else "")
+        tgt = getattr(c, "target", None) or (c.get("target") if isinstance(c, dict) else "")
+        mode = getattr(c, "mode", None) or (c.get("mode") if isinstance(c, dict) else "")
+        clk = getattr(c, "clock", None) or (c.get("clock") if isinstance(c, dict) else "")
+        seen.add((str(pod), str(clk), str(tgt), str(mode)))
+
+    t_doc = json.loads(Path(tracker_path).read_text(encoding="utf-8")) if Path(tracker_path).exists() else {}
+    m_doc = json.loads(Path(manifest_path).read_text(encoding="utf-8")) if Path(manifest_path).exists() else {}
+    sets = t_doc.get("sets", []) if isinstance(t_doc, dict) else []
+    pods_raw = m_doc.get("pods", m_doc) if isinstance(m_doc, dict) else {}
+    pods = (
+        {x.get("pod_id"): x for x in pods_raw if isinstance(x, dict) and x.get("pod_id")}
+        if isinstance(pods_raw, list)
+        else (pods_raw if isinstance(pods_raw, dict) else {})
+    )
+    r_dir = Path(receipts_dir)
+    present_receipts = {f.stem.replace(".receipt", "") for f in r_dir.glob("*.json")} if r_dir.exists() else set()
+
+    pod_defaults = {
+        "macro_etf_1d": ("GLD", "next_day_abs_ret", "close_aligned_eod"),
+        "carry_curve_1d": ("IEF", "next_day_abs_ret", "close_aligned_eod"),
+        "fred_pit_macro_1d": ("VIXCLS", "hmm_entropy_regime", "pit_release_lag"),
+        "vol_surface_1d": ("SPY", "hmm_entropy_regime", "close_aligned_eod"),
+        "pairs_coint_1d": ("QQQ", "next_day_abs_ret", "close_aligned_eod"),
+        "breadth_10d": ("BREADTH_10D", "next_day_abs_ret", "close_aligned_eod"),
+        "qullamaggie_5m": ("EQ_5M", "overnight_vs_intraday", "session_bar_close"),
+        "sec_edgar_8k_form4": ("EQ_COHORT", "event_catalyst_screen", "acceptance_ts"),
+    }
+
+    cand_cls = type(expanded[0]) if expanded else None
+    for s in sets:
+        if not isinstance(s, dict):
+            continue
+        set_label = s.get("set") or s.get("set_label") or ""
+        set_to_pod = {
+            "Set 1 - Rates / Duration Control": "macro_etf_1d",
+            "Set 2 - Session Geometry": "macro_etf_1d",
+            "Set 3 - Macro Vol, Credit & Curve": "macro_etf_1d",
+            "Set 4 - Event & Filing Catalysts": "sec_edgar_8k_form4",
+            "Set 5 - Cross-Venue / Microstructure": "macro_etf_1d",
+            "Set 6 - Intraday Microstructure": "qullamaggie_5m",
+            "Set 7 - FRED PIT Macro": "fred_pit_macro_1d",
+            "Set 8 - Cross-Asset Carry & Curve Roll": "carry_curve_1d",
+            "Set 9 - Pairs / Cointegration": "pairs_coint_1d",
+            "Set 10 - Breadth & Internal Structure": "breadth_10d",
+        }
+        pod_id = s.get("pod") or s.get("pod_id") or set_to_pod.get(set_label, "")
+        if not pod_id:
+            continue
+        cfg = pods.get(pod_id, {})
+        enabled = bool(cfg.get("enabled", False))
+        gates = cfg.get("gates", {}) if isinstance(cfg.get("gates"), dict) else {}
+        receipt_required = bool(gates.get("receipt_required", True))
+        has_receipt = (pod_id in present_receipts) or bool(gates.get("receipt_path"))
+        clock = str(cfg.get("clock") or s.get("clock") or "1d")
+        pit_rule = str(cfg.get("pit_rule") or pod_defaults.get(pod_id, ("", "", "close_aligned_eod"))[2])
+        target, mode, _ = pod_defaults.get(pod_id, (s.get("target") or "", s.get("mode") or "next_day_abs_ret", pit_rule))
+        key = (pod_id, clock, str(target), str(mode))
+        if key in seen:
+            continue
+        seen.add(key)
+
+        reason = "ok"
+        eligible = True
+        if not enabled:
+            eligible, reason = False, "disabled_in_manifest"
+        elif receipt_required and not has_receipt:
+            eligible, reason = False, "pending_receipt"
+        elif target in {"EQ_5M", "BREADTH_10D"}:
+            eligible, reason = False, "synthetic_target_unwired"
+
+        row = {
+            "set_name": set_label,
+            "pod": pod_id,
+            "pod_id": pod_id,
+            "clock": clock,
+            "pit_rule": pit_rule,
+            "target": target,
+            "mode": mode,
+            "lockbox_date": lockbox_date,
+            "eligible": eligible,
+            "reason": reason,
+        }
+        if cand_cls is not None and not isinstance(expanded[0], dict):
+            try:
+                expanded.append(cand_cls(**{k: v for k, v in row.items() if k in getattr(cand_cls, "__dataclass_fields__", {})}))
+                continue
+            except Exception:
+                pass
+        expanded.append(row)
+    return expanded
+
+
 def _v1_load_rejected_tuples(path_str: str = "data/rejected_registry.json") -> set:
     import json
     from pathlib import Path
@@ -318,7 +424,12 @@ def main() -> int:
             max_per_pod = max(1, int(getattr(args, "max_per_pod", 2)))
 
             while ticks < max_ticks:
-                pool = [r["candidate"] for r in ranked if r.get("eligible")]
+                pool = [
+    c for c in _v1_expand_all_set_candidates([r["candidate"] for r in ranked if r.get("eligible")], lockbox_date=str(args.lockbox_date))
+    if (c.get("eligible", True) if isinstance(c, dict) else getattr(c, "eligible", True))
+    and (c.get("mode", "") if isinstance(c, dict) else getattr(c, "mode", "")) not in {"event_catalyst_screen"}
+    and (c.get("target", "") if isinstance(c, dict) else getattr(c, "target", "")) not in {"EQ_5M", "BREADTH_10D"}
+]
                 picked = None
                 for cand in pool:
                     pod = getattr(cand, "pod", None) or getattr(cand, "pod_id", None) or ((cand.get("pod") if isinstance(cand, dict) else getattr(cand, "pod", None)) if isinstance(cand, dict) else "") or ""
