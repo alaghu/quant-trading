@@ -164,7 +164,10 @@ def load_macro_is() -> pl.DataFrame:
     if "date" not in cols and "timestamp" in cols:
         df = df.with_columns(pl.col("timestamp").dt.date().alias("date"))
     elif "date" in cols:
-        df = df.with_columns(pl.col("date").cast(pl.Date))
+        if df.schema.get("date") == pl.String:
+            df = df.with_columns(pl.col("date").str.to_date(strict=False))
+        else:
+            df = df.with_columns(pl.col("date").cast(pl.Date, strict=False))
     sort_cols = ["symbol", "date"] if "symbol" in df.columns else ["date"]
     df = (
         df.with_columns(pl.col("date").cast(pl.Date))
@@ -686,7 +689,7 @@ def main() -> None:
         print(f"Saved staircase summary -> {out_path}")
         return
     _src_name = Path(os.environ.get("CDX_SOURCE_PATH", "") or str(MACRO_PATH)).name
-print(f"Input: {_src_name} | IS cutoff < {LOCKBOX_DATE} (2026+ SEALED)")
+    print(f"Input: {_src_name} | IS cutoff < {LOCKBOX_DATE} (2026+ SEALED)")
     RUN_META.clear()
     t0_run = time.perf_counter()
     req = DiscoveryRequest(
