@@ -1,0 +1,20 @@
+{
+  "pod_id": "crypto_perp_1h",
+  "status": "PASS",
+  "source_path": "data/crypto_perp_1h.parquet",
+  "pit_rule": "funding_settlement_utc",
+  "lockbox_date": "2026-01-01",
+  "row_count": 16440,
+  "row_count_is": 16440,
+  "min_date": "2023-01-01",
+  "max_date_is": "2025-12-31",
+  "symbols": [
+    "AVAX/USD",
+    "BTC/USD",
+    "ETH/USD",
+    "LINK/USD",
+    "SOL/USD"
+  ],
+  "sha256": "7da2721372ffcda050bbb1c036afe62d9b74ed58a1678883da280761a52529c6",
+  "verified_ts_utc": "2027-01-01T22:26:48.354950+00:00"
+}
