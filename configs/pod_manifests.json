@@ -329,7 +329,7 @@
       "pod_id": "crypto_basket_12h",
       "enabled": false,
       "receipt_path": "data/ingest_receipts/crypto_basket_12h.receipt.json",
-      "gate_reason": "SOL/USD -838 rows; funding/OI sidecars missing"
+      "gate_reason": "SOL/USD parity restored via Coinbase 12h IS replacement (10960 rows, trade_count/vwap null); funding/OI/liquidation sidecars missing"
     }
   ]
 }
