@@ -1,3 +1,4 @@
+import type { CdxRunIteration } from "@/lib/cdx-lineage";
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -47,9 +48,11 @@ function stageLabel(node: LineageSetNode): string {
 
 export function CdxLineageFlow({
   nodes,
+  runsBySet = {},
   lockboxDate = "2026-01-01",
 }: {
   nodes: LineageSetNode[];
+  runsBySet?: Record<string, CdxRunIteration[]>;
   lockboxDate?: string;
 }) {
   const [selectedSetId, setSelectedSetId] = useState<string>(nodes[0]?.id ?? "");
@@ -67,21 +70,68 @@ export function CdxLineageFlow({
   const { flowNodes, flowEdges, steps } = useMemo(() => {
     if (!activeSet) return { flowNodes: [], flowEdges: [], steps: [] };
 
-    const iterCount = Math.max(1, activeSet.iters || 1);
     const stage = stageLabel(activeSet);
-    const stepList = Array.from({ length: iterCount }, (_, i) => {
-      const iterNum = i + 1;
-      const isLast = iterNum === iterCount;
-      return {
-        id: `iter-${iterNum}`,
-        title: `Iter ${iterNum}`,
-        stage: isLast ? stage : "Structure : 010 - SVD",
-        status: isLast ? activeSet.status : ("PROCEED_OR_STRUCTURE" as LineageStatus),
-        delta: isLast ? activeSet.pivotDelta : "baseline_seed",
-        failureAxis: isLast ? activeSet.failureAxis : undefined,
-        nextStep: isLast ? activeSet.nextStep : `Pivot -> Iter ${iterNum + 1}`,
-      };
-    });
+      const rawSetRuns =
+        runsBySet[activeSet.setLabel] ??
+        runsBySet[activeSet.id] ??
+        [];
+      const iterCount = Math.max(1, rawSetRuns.length || activeSet.iters || 1);
+      const stepList =
+        rawSetRuns.length > 0
+          ? rawSetRuns.map((run, idx) => {
+              const prev = idx > 0 ? rawSetRuns[idx - 1] : null;
+              const diffs: string[] = [];
+              if (prev?.pod && run.pod && prev.pod !== run.pod) diffs.push("pod");
+              if (prev?.clock && run.clock && prev.clock !== run.clock) diffs.push("clock");
+              if (prev?.pit_rule && run.pit_rule && prev.pit_rule !== run.pit_rule) diffs.push("pit");
+              if (prev?.target && run.target && prev.target !== run.target) diffs.push("target");
+              if (prev?.mode && run.mode && prev.mode !== run.mode) diffs.push("mode");
+              const runStatus = (run.status || activeSet.status) as LineageStatus;
+              const runFailureAxis =
+                run.failure_axis ||
+                (runStatus === "ERROR_ENV"
+                  ? "ROUTING_OR_ENV"
+                  : runStatus === "REJECTED"
+                    ? "BH_FDR_GATE"
+                    : undefined);
+              const runDelta =
+                diffs.length > 0
+                  ? `Δ ${diffs.join("+")}`
+                  : run.mode
+                    ? `mode=${run.mode}`
+                    : idx === 0
+                      ? "baseline_seed"
+                      : activeSet.pivotDelta || "same_lens";
+              return {
+                id: `iter-${idx + 1}`,
+                title: `Iter ${idx + 1}`,
+                stage: run.mode ? `Mode : ${run.mode}` : idx === rawSetRuns.length - 1 ? stage : "Structure : 010 - SVD",
+                status: runStatus,
+                delta: runDelta,
+                failureAxis: runFailureAxis,
+                exitCode: run.exit_code ?? null,
+                revisitCondition: run.revisit_condition ?? activeSet.revisitCondition,
+                nextStep:
+                  idx < rawSetRuns.length - 1
+                    ? `Pivot -> Iter ${idx + 2}`
+                    : activeSet.nextStep,
+              };
+            })
+          : Array.from({ length: iterCount }, (_, i) => {
+              const iterNum = i + 1;
+              const isLast = iterNum === iterCount;
+              return {
+                id: `iter-${iterNum}`,
+                title: `Iter ${iterNum}`,
+                stage: isLast ? stage : "Structure : 010 - SVD",
+                status: isLast ? activeSet.status : ("PROCEED_OR_STRUCTURE" as LineageStatus),
+                delta: isLast ? activeSet.pivotDelta : "baseline_seed",
+                failureAxis: isLast ? activeSet.failureAxis : undefined,
+                exitCode: null,
+                revisitCondition: activeSet.revisitCondition,
+                nextStep: isLast ? activeSet.nextStep : `Pivot -> Iter ${iterNum + 1}`,
+              };
+            });
 
     const flowNodes: Node[] = stepList.map((s, idx) => {
       const isSelected = s.id === selectedStepId;
@@ -146,7 +196,7 @@ export function CdxLineageFlow({
     });
 
     return { flowNodes, flowEdges, steps: stepList };
-  }, [activeSet, selectedStepId]);
+  }, [activeSet, nodes, runsBySet, selectedStepId]);
 
   const activeStep = steps.find((s) => s.id === selectedStepId) ?? steps[steps.length - 1] ?? null;
 
@@ -180,14 +230,14 @@ export function CdxLineageFlow({
       </div>
 
       <div className="grid min-w-0 gap-4 lg:grid-cols-[1fr_300px]">
-        <div className="h-[340px] min-w-0 w-full overflow-hidden rounded-lg border border-slate-800 bg-slate-950">
+        <div className="h-[440px] min-h-[440px] min-w-0 w-full rounded-lg border border-slate-800 bg-slate-950">
           <ReactFlow
             nodes={flowNodes}
             edges={flowEdges}
-            onNodeClick={(_, node) => setSelectedStepId(node.id)}
             fitView
-            fitViewOptions={{ padding: 0.25 }}
-          >
+              fitViewOptions={{ padding: 0.25 }}
+              onNodeClick={(_, node) => setSelectedStepId(node.id)}
+            >
             <Background gap={18} color="#1e293b" />
             <Controls showInteractive={false} />
           </ReactFlow>

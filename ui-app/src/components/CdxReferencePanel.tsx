@@ -73,10 +73,10 @@ export function CdxReferencePanel({
 
   return (
     <>
-      {/* Slim docked left side-menu rail */}
+      {/* Slim docked right side-menu rail */}
       <aside
         aria-label="CDX Reference Menu"
-        className="sticky top-4 z-30 flex w-14 shrink-0 flex-col items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/90 py-3 text-slate-200"
+        className="sticky top-4 z-30 order-last ml-auto flex w-14 shrink-0 flex-col items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/90 py-3 text-slate-200"
       >
         <button
           type="button"

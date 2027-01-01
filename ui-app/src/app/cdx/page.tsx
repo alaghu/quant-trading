@@ -27,9 +27,10 @@ export default function CdxPage() {
         </div>
       </header>
 
-      <CdxReferencePanel defaultOpen lockboxDate={lockboxDate} />
 
-      <CdxLineageFlow nodes={lineage.nodes} lockboxDate={lockboxDate} />
+
+      <CdxLineageFlow nodes={lineage.nodes}
+            runsBySet={lineage.runsBySet} lockboxDate={lockboxDate} />
 
       <CdxLineageSwimlane nodes={lineage.nodes} lockboxDate={lockboxDate} />
 

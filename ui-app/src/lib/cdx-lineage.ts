@@ -37,13 +37,30 @@ function defaultNextStep(status: LineageStatus, pod: string): string {
   }
 }
 
-export function loadCdxLineageNodes(): {
+export interface CdxRunIteration {
+  ts?: string;
+  set: string;
+  pod?: string;
+  clock?: string;
+  pit_rule?: string;
+  target?: string;
+  mode?: string;
+  status: string;
+  failure_axis?: string;
+  exit_code?: number | null;
+  revisit_condition?: string;
+}
+
+export interface CdxLineagePayload {
   totalSets: number;
   totalIterations: number;
   nodes: LineageSetNode[];
-} {
+  runsBySet: Record<string, CdxRunIteration[]>;
+}
+
+export function loadCdxLineageNodes(): CdxLineagePayload {
   if (!fs.existsSync(TRACKER_PATH)) {
-    return { totalSets: 0, totalIterations: 0, nodes: [] };
+    return { totalSets: 0, totalIterations: 0, nodes: [], runsBySet: {} };
   }
 
   const doc = JSON.parse(fs.readFileSync(TRACKER_PATH, "utf-8")) as {
@@ -117,9 +134,53 @@ export function loadCdxLineageNodes(): {
     };
   });
 
+  const runsPath = path.resolve(process.cwd(), "..", "data", "cdx_no_db_runs.jsonl");
+  const rawRuns: unknown[] = fs.existsSync(runsPath)
+    ? fs
+        .readFileSync(runsPath, "utf8")
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => {
+          try {
+            return JSON.parse(line) as unknown;
+          } catch {
+            return null;
+          }
+        })
+        .filter((item): item is unknown => item !== null)
+    : [];
+
+  const runsBySet: Record<string, CdxRunIteration[]> = {};
+  for (const row of rawRuns) {
+    if (!row || typeof row !== "object") continue;
+    const rec = row as Record<string, unknown>;
+    const setKey = String(rec.set ?? rec.set_label ?? "").trim();
+    if (!setKey) continue;
+    const iter: CdxRunIteration = {
+      ts: typeof rec.ts_utc === "string" ? rec.ts_utc : typeof rec.ts === "string" ? rec.ts : undefined,
+      set: setKey,
+      pod: typeof rec.pod === "string" ? rec.pod : undefined,
+      clock: typeof rec.clock === "string" ? rec.clock : undefined,
+      pit_rule: typeof rec.pit_rule === "string" ? rec.pit_rule : undefined,
+      target: typeof rec.target === "string" ? rec.target : undefined,
+      mode: typeof rec.mode === "string" ? rec.mode : undefined,
+      status: String(rec.status ?? "PROCEED_OR_STRUCTURE"),
+      failure_axis: typeof rec.failure_axis === "string" ? rec.failure_axis : undefined,
+      exit_code: typeof rec.exit_code === "number" ? rec.exit_code : null,
+      revisit_condition:
+        typeof rec.revisit_condition === "string" ? rec.revisit_condition : undefined,
+    };
+    (runsBySet[setKey] ??= []).push(iter);
+  }
+  for (const key of Object.keys(runsBySet)) {
+    runsBySet[key].sort((a, b) => (a.ts ?? "").localeCompare(b.ts ?? ""));
+  }
+
   return {
     totalSets: Number(doc.total_sets ?? nodes.length),
     totalIterations: Number(doc.total_iterations ?? 0),
     nodes,
+    runsBySet,
   };
 }

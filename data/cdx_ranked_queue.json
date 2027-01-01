@@ -1,0 +1,15 @@
+{
+  "lockbox_date": "2026-01-01",
+  "entries": [
+    "1. score=  1.250 | eligible=True  | macro_etf_1d/1d QQQ next_day_abs_ret | lineage=Set 5 (i=2) | reason=ok",
+    "2. score=  0.750 | eligible=True  | macro_etf_1d/1d GLD next_day_abs_ret | lineage=Set 1 (i=3) | reason=ok",
+    "3. score=  0.250 | eligible=True  | carry_curve_1d/1d IEF next_day_abs_ret | lineage=Set 8 (i=3) | reason=ok",
+    "4. score=  0.250 | eligible=True  | macro_etf_1d/1d IWM overnight_vs_intraday | lineage=Set 2 (i=4) | reason=ok",
+    "5. score=  0.250 | eligible=True  | macro_etf_1d/1d TLT hmm_entropy_regime | lineage=Set 3 (i=4) | reason=ok",
+    "6. score= -0.500 | eligible=True  | macro_etf_1d/1d TLT next_day_abs_ret | lineage=Set 1 (i=3) | reason=ok",
+    "7. score= -5.500 | eligible=True  | fred_pit_macro_1d/1d_lagged VIXCLS hmm_entropy_regime | lineage=FRED PIT Macro (i=?) | reason=ok",
+    "8. score=-999.000 | eligible=False | qullamaggie_5m/5m EQ_5M overnight_vs_intraday | lineage=Set 6 (i=3) | reason=synthetic_target_unwired",
+    "9. score=-999.000 | eligible=False | breadth_10d/1d BREADTH_10D next_day_abs_ret | lineage=Set 10 (i=2) | reason=synthetic_target_unwired",
+    "10. score=-999.000 | eligible=False | sec_edgar_8k_form4/event_ts EQ_COHORT event_catalyst_screen | lineage=SEC EDGAR Catalysts (i=?) | reason=disabled_in_manifest"
+  ]
+}
