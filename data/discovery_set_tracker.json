@@ -1,14 +1,14 @@
 {
   "lockbox_date": "2026-01-01",
-  "total_sets": 25,
-  "total_iterations": 28,
+  "total_sets": 9,
+  "total_iterations": 33,
   "sets": [
     {
       "set": "Set 1 - Rates / Duration Control",
-      "iterations_total": 3,
+      "iterations_total": 4,
       "outcome_counts": {
         "CONTROL_ANCHOR": 1,
-        "PROCEED_OR_STRUCTURE": 2
+        "PROCEED_OR_STRUCTURE": 3
       },
       "latest_status": "PROCEED_OR_STRUCTURE",
       "latest_target": "GLD",
@@ -16,10 +16,21 @@
       "latest_exit_code": 0
     },
     {
-      "set": "Set 2 - Session Geometry",
-      "iterations_total": 3,
+      "set": "Set 10 - Breadth & Internal Structure",
+      "iterations_total": 2,
       "outcome_counts": {
-        "PROCEED_OR_STRUCTURE": 3
+        "ERROR_ENV": 2
+      },
+      "latest_status": "ERROR_ENV",
+      "latest_target": "BREADTH_10D",
+      "latest_mode": "next_day_abs_ret",
+      "latest_exit_code": 1
+    },
+    {
+      "set": "Set 2 - Session Geometry",
+      "iterations_total": 4,
+      "outcome_counts": {
+        "PROCEED_OR_STRUCTURE": 4
       },
       "latest_status": "PROCEED_OR_STRUCTURE",
       "latest_target": "IWM",
@@ -28,9 +39,9 @@
     },
     {
       "set": "Set 3 - Macro Vol, Credit & Curve",
-      "iterations_total": 3,
+      "iterations_total": 4,
       "outcome_counts": {
-        "PROCEED_OR_STRUCTURE": 3
+        "PROCEED_OR_STRUCTURE": 4
       },
       "latest_status": "PROCEED_OR_STRUCTURE",
       "latest_target": "TLT",
@@ -51,13 +62,13 @@
     },
     {
       "set": "Set 5 - Cross-Venue / Microstructure",
-      "iterations_total": 2,
+      "iterations_total": 3,
       "outcome_counts": {
         "REJECTED": 1,
-        "PROCEED_OR_STRUCTURE": 1
+        "PROCEED_OR_STRUCTURE": 2
       },
       "latest_status": "PROCEED_OR_STRUCTURE",
-      "latest_target": "IWM",
+      "latest_target": "QQQ",
       "latest_mode": "next_day_abs_ret",
       "latest_exit_code": 0
     },
@@ -87,200 +98,14 @@
     },
     {
       "set": "Set 8 - Cross-Asset Carry & Curve Roll",
-      "iterations_total": 3,
+      "iterations_total": 4,
       "outcome_counts": {
-        "PROCEED_OR_STRUCTURE": 3
+        "PROCEED_OR_STRUCTURE": 4
       },
       "latest_status": "PROCEED_OR_STRUCTURE",
       "latest_target": "IEF",
       "latest_mode": "next_day_abs_ret",
       "latest_exit_code": 0
-    },
-    {
-      "set": "Set 9 - Intra-Cluster Relative Value / Pairs",
-      "pod": "pairs_coint_1d",
-      "enabled_in_manifest": false,
-      "iterations_total": 0,
-      "latest_status": "PENDING_RECEIPT",
-      "outcome_counts": {},
-      "notes": "Reserved slot 9/10; gated until data/ingest_receipts/pairs_coint_1d passes < 2026-01-01 check."
-    },
-    {
-      "set": "Set 10 - Breadth & Internal Structure",
-      "iterations_total": 2,
-      "outcome_counts": {
-        "ERROR_ENV": 2
-      },
-      "latest_status": "ERROR_ENV",
-      "latest_target": "BREADTH_10D",
-      "latest_mode": "next_day_abs_ret",
-      "latest_exit_code": 1
-    },
-    {
-      "set": "Set 11 - SEC EDGAR Catalysts",
-      "pod": "sec_edgar_8k_form4",
-      "enabled_in_manifest": false,
-      "iterations_total": 0,
-      "latest_status": "PENDING_RECEIPT",
-      "outcome_counts": {},
-      "tier": "prepopulated_external_queue",
-      "lockbox_max": "2025-12-31",
-      "notes": "Form 8-K Item 2.02 & Form 4 keyed to SEC acceptance timestamp < 2026-01-01."
-    },
-    {
-      "set": "Set 12 - Credit Spread & OAS Regime",
-      "pod": "fred_pit_credit_1d",
-      "enabled_in_manifest": false,
-      "iterations_total": 0,
-      "latest_status": "PENDING_RECEIPT",
-      "outcome_counts": {},
-      "tier": "prepopulated_external_queue",
-      "lockbox_max": "2025-12-31",
-      "notes": "PIT high-yield/IG OAS spreads (BAMLH0A0HYM2 / BAMLC0A0CM) for m=0 regimes."
-    },
-    {
-      "set": "Set 13 - Treasury Curve & Term Premium",
-      "pod": "fred_pit_rates_curve_1d",
-      "enabled_in_manifest": false,
-      "iterations_total": 0,
-      "latest_status": "PENDING_RECEIPT",
-      "outcome_counts": {},
-      "tier": "prepopulated_external_queue",
-      "lockbox_max": "2025-12-31",
-      "notes": "PIT T10Y2Y / T10Y3M slope and roll regimes."
-    },
-    {
-      "set": "Set 14 - Options Vol Surface & Skew",
-      "pod": "vol_surface_1d",
-      "enabled_in_manifest": false,
-      "iterations_total": 0,
-      "latest_status": "PENDING_RECEIPT",
-      "outcome_counts": {},
-      "tier": "prepopulated_external_queue",
-      "lockbox_max": "2025-12-31",
-      "notes": "Term-structure & 25-delta skew regime splits (receipt-gated)."
-    },
-    {
-      "set": "Set 15 - FX Carry & G10 Basis",
-      "pod": "fx_carry_1d",
-      "enabled_in_manifest": false,
-      "iterations_total": 0,
-      "latest_status": "PENDING_RECEIPT",
-      "outcome_counts": {},
-      "tier": "prepopulated_external_queue",
-      "lockbox_max": "2025-12-31",
-      "notes": "Spot/forward carry and cross-currency funding differentials."
-    },
-    {
-      "set": "Set 16 - Commodity Roll & Convenience Yield",
-      "pod": "cmdty_roll_1d",
-      "enabled_in_manifest": false,
-      "iterations_total": 0,
-      "latest_status": "PENDING_RECEIPT",
-      "outcome_counts": {},
-      "tier": "prepopulated_external_queue",
-      "lockbox_max": "2025-12-31",
-      "notes": "Front-to-back curve roll across energy, metals, and ags."
-    },
-    {
-      "set": "Set 17 - Intraday Session Slices",
-      "pod": "eq_rth_slices_5m",
-      "enabled_in_manifest": false,
-      "iterations_total": 0,
-      "latest_status": "PENDING_RECEIPT",
-      "outcome_counts": {},
-      "tier": "prepopulated_external_queue",
-      "lockbox_max": "2025-12-31",
-      "notes": "5m/1h RTH open, midday, and close geometry (post-qullamaggie_5m routing)."
-    },
-    {
-      "set": "Set 18 - Gap-and-Trap / SMA20 Context",
-      "pod": "gap_trap_20sma_1d",
-      "enabled_in_manifest": false,
-      "iterations_total": 0,
-      "latest_status": "PENDING_RECEIPT",
-      "outcome_counts": {},
-      "tier": "prepopulated_external_queue",
-      "lockbox_max": "2025-12-31",
-      "notes": "Overnight gap + trend-slope structural cohorts."
-    },
-    {
-      "set": "Set 19 - VWAP & Opening-Range Regime",
-      "pod": "vwap_or_regime_5m",
-      "enabled_in_manifest": false,
-      "iterations_total": 0,
-      "latest_status": "PENDING_RECEIPT",
-      "outcome_counts": {},
-      "tier": "prepopulated_external_queue",
-      "lockbox_max": "2025-12-31",
-      "notes": "Breakout vs. compression/reversion state tags."
-    },
-    {
-      "set": "Set 20 - Sector ETF Residual Clusters",
-      "pod": "sector_svd_resid_1d",
-      "enabled_in_manifest": false,
-      "iterations_total": 0,
-      "latest_status": "PENDING_RECEIPT",
-      "outcome_counts": {},
-      "tier": "prepopulated_external_queue",
-      "lockbox_max": "2025-12-31",
-      "notes": "PC1/PC2-stripped sector residual mean-reversion candidates."
-    },
-    {
-      "set": "Set 21 - Macro Calendar & CPI/FOMC Shocks",
-      "pod": "macro_events_pit_1d",
-      "enabled_in_manifest": false,
-      "iterations_total": 0,
-      "latest_status": "PENDING_RECEIPT",
-      "outcome_counts": {},
-      "tier": "prepopulated_external_queue",
-      "lockbox_max": "2025-12-31",
-      "notes": "Release-timestamp-aligned macro surprise cohorts."
-    },
-    {
-      "set": "Set 22 - ETF Flows & Creation/Redemption",
-      "pod": "etf_flows_1d",
-      "enabled_in_manifest": false,
-      "iterations_total": 0,
-      "latest_status": "PENDING_RECEIPT",
-      "outcome_counts": {},
-      "tier": "prepopulated_external_queue",
-      "lockbox_max": "2025-12-31",
-      "notes": "Authorized-participant flow/NAV-premium regimes."
-    },
-    {
-      "set": "Set 23 - Cross-Asset Funding & Basis",
-      "pod": "funding_basis_multi_1d",
-      "enabled_in_manifest": false,
-      "iterations_total": 0,
-      "latest_status": "PENDING_RECEIPT",
-      "outcome_counts": {},
-      "tier": "prepopulated_external_queue",
-      "lockbox_max": "2025-12-31",
-      "notes": "Futures/perp basis and financing spreads (replaces BTC 12h coint)."
-    },
-    {
-      "set": "Set 24 - Liquidity & Amihud Microstructure",
-      "pod": "liq_amihud_1d",
-      "enabled_in_manifest": false,
-      "iterations_total": 0,
-      "latest_status": "PENDING_RECEIPT",
-      "outcome_counts": {},
-      "tier": "prepopulated_external_queue",
-      "lockbox_max": "2025-12-31",
-      "notes": "Turnover/impact regime conditioning across liquid equity sleeves."
-    },
-    {
-      "set": "Set 25 - Orthogonal External Sandbox",
-      "pod": "external_lane_dynamic_slot",
-      "enabled_in_manifest": false,
-      "iterations_total": 0,
-      "latest_status": "PENDING_RECEIPT",
-      "outcome_counts": {},
-      "tier": "prepopulated_external_queue",
-      "lockbox_max": "2025-12-31",
-      "notes": "Dynamic slot for tomorrow's external-ingestion hypotheses."
     }
-  ],
-  "prepopulated_range": "11..25"
+  ]
 }
