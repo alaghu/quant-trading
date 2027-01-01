@@ -14,12 +14,62 @@ import {
 import "@xyflow/react/dist/style.css";
 import type { LineageSetNode, LineageStatus } from "@/components/CdxLineageSwimlane";
 
+const PIVOT_LABELS: Record<string, string> = {
+  next_day_abs_ret: "Next Day abs_return",
+  next_day_ret: "Next Day return",
+  overnight_vs_intraday: "Overnight vs Intraday",
+  hmm_entropy_regime: "HMM + Entropy Regime",
+  lead_lag_coint: "Lead-Lag Cointegration",
+  staircase_and_notebook_audit: "Staircase Audit",
+};
+
+const formatPivotValue = (
+  raw?: string | null,
+  opts?: { nextStage?: string; nextMode?: string; target?: string }
+) => {
+  const fromMode = opts?.nextMode ? PIVOT_LABELS[opts.nextMode] || opts.nextMode : null;
+  if (!raw) return fromMode || "pivot";
+
+  const cleaned = raw.replace(/^Δ\s*/, "").trim();
+  if (PIVOT_LABELS[cleaned]) return PIVOT_LABELS[cleaned];
+
+  const bareAxes = cleaned.replace(/^pivot\s*\(([^)]+)\)$/i, "$1").trim();
+  if (/^(pod|clock|pit|target|mode)(\s*[·+/,]\s*(pod|clock|pit|target|mode))*$/i.test(bareAxes)) {
+    const parts: string[] = [];
+    if (opts?.target) parts.push(opts.target);
+    if (fromMode) parts.push(fromMode);
+    if (parts.length > 0) return parts.join(" · ");
+    return bareAxes.includes("target") ? "Target Lens Pivot" : "PIT Lens Pivot";
+  }
+
+  const parts = bareAxes
+    .split(/[+·,]|\s+\|\s+/)
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .map((x) => {
+      const val = x.includes("=") ? x.split("=").pop()!.trim() : x;
+      return PIVOT_LABELS[val] || val;
+    });
+
+  return parts.length > 0 ? parts.join(" · ") : cleaned;
+};
+
+const formatStageVerdictLine = (status: LineageStatus, stage: string, idx: number, total: number) => {
+  const passed = status === "PROCEED_OR_STRUCTURE" || status === "CONTROL_ANCHOR";
+  const verdict = passed ? "Passed" : "Failed";
+  const isScreen = /screen|mi|lasso|decomp/i.test(stage) || idx === total - 1;
+  if (idx === total - 1 && total >= 3) return `Screen : 020 - MI : ${verdict}`;
+  return isScreen
+    ? `Screen : 020 - MI : ${verdict}`
+    : `Structure : 010 - SVD : ${verdict}`;
+};
+
 const STATUS_STYLE: Record<LineageStatus, string> = {
   PROCEED_OR_STRUCTURE: "border-emerald-400/70 bg-emerald-950/70 text-emerald-100",
   CONTROL_ANCHOR: "border-sky-400/70 bg-sky-950/70 text-sky-100",
   AUDIT_ONLY: "border-amber-400/70 bg-amber-950/70 text-amber-100",
-  REJECTED: "border-rose-500/80 bg-rose-950/70 text-rose-100",
-  ERROR_ENV: "border-orange-400/70 bg-orange-950/70 text-orange-100",
+  REJECTED: "border-rose-500/90 ring-1 ring-rose-500/80 ring-offset-2 ring-offset-slate-950 bg-rose-950/70 text-rose-100",
+  ERROR_ENV: "border-rose-500/80 ring-1 ring-rose-500/70 ring-offset-2 ring-offset-slate-950 bg-rose-950/60 text-rose-100",
   PENDING_RECEIPT: "border-slate-700 bg-slate-900/90 text-slate-300",
 };
 
@@ -133,67 +183,122 @@ export function CdxLineageFlow({
               };
             });
 
-    const flowNodes: Node[] = stepList.map((s, idx) => {
-      const isSelected = s.id === selectedStepId;
-      return {
-        id: s.id,
-        position: { x: idx * 335, y: 52 },
-        data: {
-          label: (
-            <div
-              className={`relative w-[290px] rounded-lg border p-3 text-left transition ${
-                cdxStageSurface(s.stage, s.status)
-              } ${isSelected ? "ring-2 ring-sky-400" : ""}`}
-            >
-              <Handle
-                type="target"
-                position={Position.Left}
-                className="!h-2 !w-2 !border-slate-950 !bg-sky-400"
-              />
-              <div className="flex items-center justify-between gap-2 font-mono text-[10px] opacity-85">
-                <span className="truncate">{s.stage}</span>
-                <span className="shrink-0">{s.title}</span>
-              </div>
-              <div className="mt-1 truncate text-xs font-semibold">{activeSet.setLabel}</div>
-              <div className="mt-1.5 flex flex-wrap gap-1 font-mono text-[10px]">
-                <span className="rounded bg-slate-950/75 px-1.5 py-0.5">{s.status}</span>
-                {s.failureAxis && (
-                  <span className="rounded bg-amber-950/85 px-1.5 py-0.5 text-amber-200">
-                    {s.failureAxis}
+      const flowNodes: Node[] = [
+        ...stepList.map((s, idx) => {
+          const isSelected = s.id === selectedStepId;
+          const isFailed = s.status === "REJECTED" || s.status === "ERROR_ENV";
+          const isPassed = s.status === "PROCEED_OR_STRUCTURE" || s.status === "CONTROL_ANCHOR";
+          const ringCls = isFailed
+            ? "border-rose-500/90 ring-1 ring-rose-500/80 ring-offset-2 ring-offset-slate-950 bg-rose-950/50"
+            : isPassed
+              ? "border-emerald-500/80 ring-1 ring-emerald-500/70 ring-offset-2 ring-offset-slate-950 bg-emerald-950/20"
+              : "border-slate-700 bg-slate-900/90";
+          const pillCls = isFailed
+            ? "border-rose-500/70 bg-rose-500/15 text-rose-200"
+            : isPassed
+              ? "border-emerald-500/70 bg-emerald-500/15 text-emerald-200"
+              : "border-slate-700 bg-slate-900/90 text-slate-200";
+          const verdictLine = formatStageVerdictLine(s.status, s.stage, idx, stepList.length);
+          return {
+            id: s.id,
+            position: { x: idx * 345, y: 52 },
+            data: {
+              label: (
+                <div className={`relative w-[295px] rounded-lg border p-3 text-left transition ${ringCls} ${isSelected ? "shadow-lg shadow-sky-950/50" : ""}`}>
+                  <span className="absolute -right-3 -top-3 z-10 flex h-6 w-6 items-center justify-center rounded-full border border-slate-600 bg-slate-900 font-mono text-[11px] font-bold text-slate-100 shadow">
+                    {idx + 1}
                   </span>
-                )}
+                  <div className="truncate pr-4 text-xs font-semibold text-slate-100">
+                    {activeSet.setLabel}
+                  </div>
+                  <div className="mt-1 truncate font-mono text-[11px] text-slate-300">
+                    {verdictLine}
+                  </div>
+                  <div className="mt-0.5 truncate text-[10px] text-slate-400">
+                    {s.stage}
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <span className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${pillCls}`}>
+                      {s.status}
+                    </span>
+                    {s.failureAxis ? (
+                      <span className="rounded border border-rose-500/60 bg-rose-950/80 px-1.5 py-0.5 font-mono text-[10px] text-rose-200">
+                        {s.failureAxis}
+                      </span>
+                    ) : null}
+                  </div>
+                  <Handle type="target" position={Position.Left} className="!h-2 !w-2 !border-slate-950 !bg-sky-400" />
+                  <Handle type="source" position={Position.Right} className="!h-2 !w-2 !border-slate-950 !bg-sky-400" />
+                </div>
+              ),
+            },
+            style: { background: "transparent", border: "none", padding: 0 },
+          };
+        }),
+        {
+          id: "ranked-candidate",
+          position: { x: stepList.length * 345, y: 86 },
+          data: {
+            label: (
+              <div className="w-[185px] rounded-lg border border-amber-400/70 ring-1 ring-amber-400/50 ring-offset-2 ring-offset-slate-950 bg-amber-950/30 p-2.5 text-left">
+                <div className="font-mono text-[10px] uppercase tracking-wider text-amber-300">
+                  Ranked Candidate
+                </div>
+                <div className="mt-1 truncate text-xs font-semibold text-amber-100">
+                  {rawSetRuns[rawSetRuns.length - 1]?.target || activeSet.setLabel.split(" - ")[0] || "QQQ"}
+                </div>
+                <div className="mt-0.5 truncate font-mono text-[10px] text-amber-200/80">
+                  {formatPivotValue(activeSet.pivotDelta)}
+                </div>
+                <Handle type="target" position={Position.Left} className="!h-2 !w-2 !border-slate-950 !bg-amber-300" />
               </div>
-              <Handle
-                type="source"
-                position={Position.Right}
-                className="!h-2 !w-2 !border-slate-950 !bg-sky-400"
-              />
-            </div>
-          ),
+            ),
+          },
+          style: { background: "transparent", border: "none", padding: 0 },
         },
-        style: { background: "transparent", border: "none", padding: 0 },
-      };
-    });
+      ];
 
-    const flowEdges: Edge[] = stepList.slice(0, -1).map((s, idx) => {
-      const next = stepList[idx + 1];
-      const dashed = activeSet.status === "REJECTED" || activeSet.status === "PENDING_RECEIPT";
-      return {
-        id: `${s.id}->${next.id}`,
-        source: s.id,
-        target: next.id,
-        type: "smoothstep",
-        label: activeSet.pivotDelta ? `Δ ${activeSet.pivotDelta.split("=")[0]}` : "pivot",
-        animated: activeSet.status === "PROCEED_OR_STRUCTURE",
-        style: {
-          stroke: activeSet.status === "REJECTED" ? "#fb7185" : "#475569",
-          strokeWidth: 1.5,
-          strokeDasharray: dashed ? "5 4" : undefined,
-        },
-        labelStyle: { fill: "#cbd5e1", fontSize: 10, fontFamily: "monospace" },
-        labelBgStyle: { fill: "#0f172a", fillOpacity: 0.9 },
-      };
-    });
+      const flowEdges: Edge[] = [
+        ...stepList.slice(0, -1).map((s, idx) => {
+          const next = stepList[idx + 1];
+          const prevFailed = s.status === "REJECTED" || s.status === "ERROR_ENV";
+          const dashed = prevFailed || activeSet.status === "REJECTED" || activeSet.status === "PENDING_RECEIPT";
+          const label = formatPivotValue(next?.delta || activeSet.pivotDelta, { nextStage: next?.stage, nextMode: rawSetRuns[idx + 1]?.mode, target: rawSetRuns[idx + 1]?.target || rawSetRuns[rawSetRuns.length - 1]?.target });
+          return {
+            id: `${s.id}->${next.id}`,
+            source: s.id,
+            target: next.id,
+            type: "smoothstep",
+            label,
+            animated: !prevFailed && activeSet.status === "PROCEED_OR_STRUCTURE",
+            style: {
+              stroke: prevFailed ? "#fb7185" : "#10b981",
+              strokeWidth: prevFailed ? 2.2 : 1.6,
+              strokeDasharray: dashed ? "5 4" : undefined,
+            },
+            labelStyle: { fill: "#e2e8f0", fontSize: 10, fontFamily: "monospace" },
+            labelBgStyle: { fill: "#0f172a", fillOpacity: 0.96 },
+            labelBgPadding: [8, 4] as [number, number],
+            labelBgBorderRadius: 6,
+          };
+        }),
+        ...(stepList.length > 0
+          ? [
+              {
+                id: `${stepList[stepList.length - 1].id}->ranked-candidate`,
+                source: stepList[stepList.length - 1].id,
+                target: "ranked-candidate",
+                type: "smoothstep",
+                label: "Rank Queue",
+                style: { stroke: "#f59e0b", strokeWidth: 1.5, strokeDasharray: "4 3" },
+                labelStyle: { fill: "#fde68a", fontSize: 10, fontFamily: "monospace" },
+                labelBgStyle: { fill: "#0f172a", fillOpacity: 0.96 },
+            labelBgPadding: [8, 4] as [number, number],
+            labelBgBorderRadius: 6,
+              },
+            ]
+          : []),
+      ];
 
     return { flowNodes, flowEdges, steps: stepList };
   }, [activeSet, nodes, runsBySet, selectedStepId]);
@@ -201,7 +306,7 @@ export function CdxLineageFlow({
   const activeStep = steps.find((s) => s.id === selectedStepId) ?? steps[steps.length - 1] ?? null;
 
   return (
-    <section className="min-w-0 space-y-3 overflow-hidden rounded-xl border border-slate-800 bg-slate-950/80 p-4 text-slate-100">
+    <section className="min-w-0 space-y-3 rounded-xl border border-slate-800 bg-slate-950/80 p-4 text-slate-100">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
         <div className="min-w-0">
           <h2 className="truncate text-sm font-semibold">Single-Set CDX Lineage &amp; Pivot DAG</h2>
