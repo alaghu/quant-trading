@@ -324,6 +324,12 @@
         "freshness_bonus": 2.5
       },
       "enabled": true
+    },
+    {
+      "pod_id": "crypto_basket_12h",
+      "enabled": false,
+      "receipt_path": "data/ingest_receipts/crypto_basket_12h.receipt.json",
+      "gate_reason": "SOL/USD -838 rows; funding/OI sidecars missing"
     }
   ]
 }
