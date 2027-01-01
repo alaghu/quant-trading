@@ -1,0 +1,35 @@
+{
+  "pod_id": "macro_etf_1d",
+  "source_path": "data/macro_universe_1d.parquet",
+  "sha256": "39c66695e6862c4ff00da0195dba24f5d6604bbb54e21ca4ccd96a301d791c5b",
+  "pit_rule": "close_aligned_eod",
+  "lockbox_date": "2026-01-01",
+  "row_count": 15962,
+  "row_count_is": 15962,
+  "min_date": "2023-11-01",
+  "max_date": "2025-12-31",
+  "max_date_is": "2025-12-31",
+  "verified_ts_utc": "2027-01-01T14:31:51.044527+00:00",
+  "status": "PASS",
+  "etf_expanded_targets": [
+    "EEM",
+    "EWJ",
+    "VGK",
+    "TIP",
+    "SHY",
+    "DBC",
+    "COPX",
+    "DBA"
+  ],
+  "etf_missing_at_start": [
+    "EEM",
+    "EWJ",
+    "VGK",
+    "TIP",
+    "SHY",
+    "DBC",
+    "COPX",
+    "DBA"
+  ],
+  "etf_feed": "SIP"
+}

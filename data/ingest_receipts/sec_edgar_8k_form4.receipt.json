@@ -1,0 +1,21 @@
+{
+  "pod_id": "sec_edgar_8k_form4",
+  "source_path": "data/sec_edgar_8k_form4_is.parquet",
+  "sha256": "99b9de90206967c52d848a4ba32261bc25edeb1eb53bd190a9cfab74254a51bf",
+  "pit_rule": "sec_acceptance_datetime_cutoff",
+  "lockbox_date": "2026-01-01",
+  "row_count": 22825,
+  "row_count_is": 22825,
+  "min_date": "2007-04-24",
+  "max_date": "2025-12-31",
+  "max_date_is": "2025-12-31",
+  "verified_ts_utc": "2027-01-01T15:13:13.808828+00:00",
+  "status": "PASS",
+  "forms": [
+    "8-K:2.02",
+    "4"
+  ],
+  "identity_configured": true,
+  "manifest_remains_disabled_until_audit": true,
+  "ingested_ts_utc": "2027-01-01T15:13:13.799769+00:00"
+}
