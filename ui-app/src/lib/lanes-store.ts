@@ -9,6 +9,14 @@ export type LaneBucket =
 export type HighestGateCleared = "receipt" | "m=0" | "BH-FDR" | "STG";
 export type JoinReadiness = "CDX + CDX" | "CDX + Lab" | "Blocked by Cost";
 
+export interface ComboItem {
+  id: string;
+  pair: string;
+  readiness: JoinReadiness;
+  pitRule: string;
+  maxM: number;
+}
+
 export interface DataLaneItem {
   id: string;
   label: string;
@@ -74,10 +82,10 @@ export function getDataLanesSnapshot() {
     receiptFiles,
     lanes: DEFAULT_LANES,
     combos: [
-      { id: "cdx_macro_fred", pair: "macro_etf_1d + fred_pit_macro_1d", readiness: "CDX + CDX", pitRule: "release_ts <= asof_ts", maxM: 6 },
-      { id: "cdx_carry_curve", pair: "macro_etf_1h + carry_curve_1d", readiness: "CDX + CDX", pitRule: "session_close aligned", maxM: 4 },
-      { id: "cdx_edgar_lab", pair: "macro_etf_1d + sec_edgar_8k_form4", readiness: "CDX + Lab", pitRule: "acceptance_ts lag + IS gate", maxM: 3 },
-      { id: "cdx_glbx_blocked", pair: "macro_etf_1d + GLBX.MDP3", readiness: "Blocked by Cost", pitRule: "metadata.get_cost() required", maxM: 0 },
+      { id: "cdx_macro_fred", pair: "macro_etf_1d + fred_pit_macro_1d", readiness: "CDX + CDX" as JoinReadiness, pitRule: "release_ts <= asof_ts", maxM: 6 },
+      { id: "cdx_carry_curve", pair: "macro_etf_1h + carry_curve_1d", readiness: "CDX + CDX" as JoinReadiness, pitRule: "session_close aligned", maxM: 4 },
+      { id: "cdx_edgar_lab", pair: "macro_etf_1d + sec_edgar_8k_form4", readiness: "CDX + Lab" as JoinReadiness, pitRule: "acceptance_ts lag + IS gate", maxM: 3 },
+      { id: "cdx_glbx_blocked", pair: "macro_etf_1d + GLBX.MDP3", readiness: "Blocked by Cost" as JoinReadiness, pitRule: "metadata.get_cost() required", maxM: 0 },
     ],
   };
 }
