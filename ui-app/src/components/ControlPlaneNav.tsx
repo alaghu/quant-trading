@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const NAV_ITEMS = [
   { href: "/cdx", label: "CDX", desc: "Discovery" },
   { href: "/strategy", label: "STG", desc: "Gates & Lockbox" },
+  { href: "/lanes", label: "LANES", desc: "Data Lanes" },
   { href: "/execution", label: "EXE", desc: "Paper Runners" },
 ] as const;
 
