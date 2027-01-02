@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LanesDashboardClient } from "@/components/LanesDashboardClient";
 import { getDataLanesSnapshot } from "@/lib/lanes-store";
 
 export const dynamic = "force-dynamic";
@@ -33,46 +34,7 @@ export default function LanesPage() {
         <div className="rounded-lg border border-slate-700 bg-slate-900 p-4">Backlog (Cost &gt; $10): {counts.backlog}</div>
       </div>
 
-      <section className="rounded-lg border border-slate-800 bg-slate-900/70 p-4">
-        <h2 className="mb-3 text-sm font-semibold">Cross-Dataset Hypothesis Combos</h2>
-        <div className="grid gap-2 text-xs font-mono">
-          {snap.combos.map((c) => (
-            <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-800 bg-slate-950 px-3 py-2">
-              <span>{c.pair}</span>
-              <span>{c.readiness}</span>
-              <span>{c.pitRule}</span>
-              <span>m &le; {c.maxM}</span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="overflow-x-auto rounded-lg border border-slate-800 bg-slate-900/70">
-        <table className="w-full text-left text-xs font-mono">
-          <thead className="border-b border-slate-800 text-slate-400">
-            <tr>
-              <th className="p-3">Lane</th>
-              <th className="p-3">Bucket</th>
-              <th className="p-3">Gate</th>
-              <th className="p-3">Join Ready</th>
-              <th className="p-3">Pivot Axis</th>
-              <th className="p-3">Note</th>
-            </tr>
-          </thead>
-          <tbody>
-            {snap.lanes.map((lane) => (
-              <tr key={lane.id} className="border-b border-slate-800/60">
-                <td className="p-3">{lane.label}</td>
-                <td className="p-3">{lane.bucket}</td>
-                <td className="p-3">{lane.highestGate}</td>
-                <td className="p-3">{lane.joinReady}</td>
-                <td className="p-3">{lane.pivotAxis}</td>
-                <td className="p-3 text-slate-400">{lane.note}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+      <LanesDashboardClient lanes={snap.lanes} combos={snap.combos} />
     </main>
   );
 }
